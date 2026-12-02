@@ -180,6 +180,57 @@ that error, the application can start a fresh process and connect its v1 client.
 The paired-pipe tests cover both prompt acknowledgement orders, replay,
 negotiation, callback cancellation, and notification drain after EOF.
 
+### 11. Bounded outbound extension requests
+
+`ClientSideConnection.BeginBoundedExtension` requires a context with a
+deadline and opt-in through `WithBoundedExtensionWrites(baseline)`. Pass the
+writer's existing write deadline, or `time.Time{}` for a writer with none.
+After opting in, only the connection may set that deadline. It uses the
+earlier of the baseline and request deadlines and restores the baseline
+before other writes can proceed, even if setting the request deadline failed.
+Without opt-in, the SDK leaves the writer's deadline untouched. Probe with
+`SupportsBoundedExtensionRequests` before advertising the capability.
+The probe tries a finite deadline and restores the baseline before other
+writes can proceed. It checks the setter; the writer and any wrappers must
+honor the deadline for the entire synchronous `Write` without affecting
+read-side protocol work. Direct `*tls.Conn` writers support ordinary calls
+but not bounded writes, even after handshake.
+`ErrBoundedWriteUnsupported` indicates missing opt-in or unavailable deadline
+support, not other failures to set a deadline.
+
+The request uses a context-aware writer gate and an optional final owner
+check before the synchronous write.
+
+A nil handle together with `errors.As(err, &notSent)` (where `notSent` is a
+`*RequestNotSentError`) proves the request never reached `Write`. A non-nil
+handle means `Write` was attempted. Do not replay based on its error, even
+if the writer itself wraps `RequestNotSentError` from another operation.
+On opted-in connections, a partial frame from either an ordinary or a bounded
+write closes the connection's `Done` channel, as does an unrecoverable deadline
+state. Writer invalidation is visible before `Done` closes, so subsequent
+ordinary requests and notifications report `ErrPeerDisconnected`. The
+caller still owns and must close the streams.
+After writer invalidation, the v1 client caller must close or unblock the
+borrowed reader. `Done` does not mean that reads have stopped. If using the
+underlying `Connection` or the v2 client, unblock the reader before waiting
+on its `NotificationsDone` channel.
+
+The handle validates responses for this request only, rejecting case aliases
+and duplicate fields and allowing only JSON whitespace after the closing brace.
+A malformed response with a pending bounded ID cannot complete an ordinary
+call through a conflicting ID. Only frames with a pending bounded ID undergo
+the extra envelope decode. Only the first malformed reply that the receiver
+can correlate reports a local error. Syntax errors can prevent that lookup.
+Neither malformed replies nor wait timeouts discard correlation or cancel
+the peer, so callers can observe a late response.
+Bounded waits do not wait for preceding notifications to finish once the
+reply is read. Inbound byte-budget backpressure can still pause the shared
+receiver before it reads the reply; do not rely on independent reply progress
+from a notification handler that can hold up byte admission.
+Always close a non-nil handle when it is no longer needed, even if it came with
+a write error. Ordinary extension calls retain their API and response parsing.
+No schema or generated bindings changed.
+
 ## Code generation is self-contained
 
 `cmd/generate` emits every fork-specific addition, so `make version` (or

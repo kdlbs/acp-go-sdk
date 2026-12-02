@@ -35,11 +35,12 @@ func NewClientSideConnection(handlers ClientHandlers, peerInput io.Writer, peerO
 	return c
 }
 
-// Done closes when the transport stops reading.
+// Done closes on receive shutdown or writer invalidation; it does not join the reader.
 func (c *ClientSideConnection) Done() <-chan struct{} { return c.conn.Done() }
 
 // NotificationsDone closes after the transport stops reading and all queued
 // notification handlers have returned.
+// After writer invalidation, close or unblock the borrowed reader before waiting.
 func (c *ClientSideConnection) NotificationsDone() <-chan struct{} {
 	return c.conn.NotificationsDone()
 }

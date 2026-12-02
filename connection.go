@@ -33,6 +33,7 @@ type connectionOptions struct {
 	maxQueuedNotificationBytes    int64
 	allowedExtensionNotifications map[string]struct{}
 	strictResponses               bool
+	boundedWriteBaseline          *time.Time
 }
 
 // ConnectionOption configures a Connection.
@@ -212,12 +213,17 @@ type Connection struct {
 	r       io.Reader
 	handler MethodHandler
 
-	strictResponses bool
+	strictResponses      bool
+	boundedWriteBaseline *time.Time
 
 	mu                   sync.Mutex
-	writeMu              sync.Mutex
+	writeGate            chan struct{}
+	writeBroken          atomic.Bool
+	writeFailure         error // immutable once writeBroken is published
 	nextID               atomic.Uint64
 	pending              map[string]*pendingResponse
+	pendingBounded       map[string]*BoundedExtensionRequest
+	hasPendingBounded    atomic.Bool
 	inflight             map[string]context.CancelCauseFunc
 	pendingCancelRequest []string
 	cancelRequestSignal  chan struct{}
@@ -270,6 +276,8 @@ func newConnection(handler MethodHandler, peerInput io.Writer, peerOutput io.Rea
 		r:                      peerOutput,
 		handler:                handler,
 		strictResponses:        options.strictResponses,
+		boundedWriteBaseline:   options.boundedWriteBaseline,
+		writeGate:              make(chan struct{}, 1),
 		pending:                make(map[string]*pendingResponse),
 		inflight:               make(map[string]context.CancelCauseFunc),
 		cancelRequestSignal:    make(chan struct{}, 1),
@@ -560,6 +568,10 @@ func (c *Connection) receive() {
 
 	for {
 		line, err := readJSONRPCLine(reader, maxJSONRPCLineBytes)
+		if c.writeBroken.Load() {
+			c.shutdownReceive(c.writeFailure)
+			return
+		}
 		if err != nil {
 			cause := errors.New("peer connection closed")
 			if !errors.Is(err, io.EOF) {
@@ -573,10 +585,17 @@ func (c *Connection) receive() {
 		}
 
 		var msg anyMessage
+		if c.hasPendingBounded.Load() && c.handleBoundedResponse(line) {
+			continue
+		}
 		if c.strictResponses {
 			err = msg.unmarshalStrict(line)
 		} else {
 			err = json.Unmarshal(line, &msg)
+		}
+		if msg.ID != nil && msg.Method == "" && err == nil {
+			c.handleResponse(&msg)
+			continue
 		}
 		if err != nil {
 			c.logInboundError("failed to parse incoming message", err, "raw", line)
@@ -591,8 +610,6 @@ func (c *Connection) receive() {
 		}
 
 		switch {
-		case msg.ID != nil && msg.Method == "":
-			c.handleResponse(&msg)
 		case msg.Method != "":
 			if msg.ID != nil {
 				idKey, err := canonicalJSONRPCIDKey(*msg.ID)
@@ -627,6 +644,7 @@ func (c *Connection) receive() {
 			c.notifyMu.Lock()
 			if !c.admitNotificationBytesLocked(size) {
 				c.notifyMu.Unlock()
+				c.shutdownReceive(context.Cause(c.ctx))
 				return
 			}
 			c.lastEnqueuedNotificationSeq++
@@ -867,16 +885,43 @@ func (c *Connection) sendMessage(msg anyMessage) error {
 	}
 	b = append(b, '\n')
 
-	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
-	_, err = c.w.Write(b)
+	c.writeGate <- struct{}{}
+	defer func() { <-c.writeGate }()
+	if c.writeBroken.Load() {
+		return ErrPeerDisconnected
+	}
+	return c.writeFrame(b)
+}
+
+// writeFrame runs with the writer gate held.
+func (c *Connection) writeFrame(frame []byte) error {
+	n, err := c.w.Write(frame)
+	if c.boundedWriteBaseline != nil && n != len(frame) {
+		if err == nil {
+			err = io.ErrShortWrite
+		}
+		if n > 0 && n < len(frame) {
+			c.invalidateWriter(err)
+		}
+	}
 	return err
+}
+
+func requestSendError(err error) *RequestError {
+	data := map[string]any{"error": err.Error()}
+	if err == ErrPeerDisconnected {
+		return newInternalErrorWithCause(data, ErrPeerDisconnected)
+	}
+	return NewInternalError(data)
 }
 
 // SendRequest sends a JSON-RPC request and returns a typed result.
 // For methods that do not return a result, use SendRequestNoResult instead.
 func SendRequest[T any](c *Connection, ctx context.Context, method string, params any) (T, error) {
 	var result T
+	if c.writeBroken.Load() {
+		return result, requestSendError(ErrPeerDisconnected)
+	}
 
 	msg, idKey, err := c.prepareRequest(method, params)
 	if err != nil {
@@ -890,7 +935,7 @@ func SendRequest[T any](c *Connection, ctx context.Context, method string, param
 
 	if err := c.sendMessage(msg); err != nil {
 		c.cleanupPending(idKey)
-		return result, NewInternalError(map[string]any{"error": err.Error()})
+		return result, requestSendError(err)
 	}
 
 	resp, err := c.waitForResponse(ctx, pr, idKey)
@@ -1090,6 +1135,9 @@ func (c *Connection) cleanupPending(idKey string) {
 
 // SendRequestNoResult sends a JSON-RPC request that returns no result payload.
 func (c *Connection) SendRequestNoResult(ctx context.Context, method string, params any) error {
+	if c.writeBroken.Load() {
+		return requestSendError(ErrPeerDisconnected)
+	}
 	msg, idKey, err := c.prepareRequest(method, params)
 	if err != nil {
 		return err
@@ -1102,7 +1150,7 @@ func (c *Connection) SendRequestNoResult(ctx context.Context, method string, par
 
 	if err := c.sendMessage(msg); err != nil {
 		c.cleanupPending(idKey)
-		return NewInternalError(map[string]any{"error": err.Error()})
+		return requestSendError(err)
 	}
 
 	resp, err := c.waitForResponse(ctx, pr, idKey)
@@ -1120,6 +1168,9 @@ func (c *Connection) SendRequestNoResult(ctx context.Context, method string, par
 }
 
 func (c *Connection) SendNotification(ctx context.Context, method string, params any) error {
+	if c.writeBroken.Load() {
+		return requestSendError(ErrPeerDisconnected)
+	}
 	select {
 	case <-ctx.Done():
 		return NewInternalError(map[string]any{"error": ctx.Err().Error()})
@@ -1132,7 +1183,7 @@ func (c *Connection) SendNotification(ctx context.Context, method string, params
 	}
 
 	if err := c.sendMessage(msg); err != nil {
-		return NewInternalError(map[string]any{"error": err.Error()})
+		return requestSendError(err)
 	}
 	return nil
 }
@@ -1154,14 +1205,17 @@ func (c *Connection) prepareNotification(method string, params any) (anyMessage,
 	return msg, nil
 }
 
-// Done returns a channel that is closed when the underlying reader loop exits
-// (typically when the peer disconnects or the input stream is closed).
+// Done signals that the connection is unusable, either because the receive
+// loop is shutting down or because the writer was invalidated.
+// It does not wait for the receive loop to exit.
 func (c *Connection) Done() <-chan struct{} {
 	return c.ctx.Done()
 }
 
 // NotificationsDone closes after the receive loop stops and the notification
 // worker finishes handling all queued notifications.
+// After writer invalidation, the stream owner must close or otherwise unblock
+// the borrowed reader before waiting for NotificationsDone.
 func (c *Connection) NotificationsDone() <-chan struct{} {
 	return c.notificationsDone
 }
