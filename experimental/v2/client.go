@@ -151,3 +151,9 @@ func (c *ClientSideConnection) Cancel(ctx context.Context, note CancelSessionNot
 	}
 	return c.conn.SendNotification(ctx, AgentMethodSessionCancel, note)
 }
+
+// CancelTerminal requests cancellation of one terminal. An empty response only
+// acknowledges the request; the terminal's exit arrives as a terminal update.
+func (c *ClientSideConnection) CancelTerminal(ctx context.Context, req CancelTerminalRequest) (CancelTerminalResponse, error) {
+	return call[CancelTerminalResponse](c, ctx, AgentMethodTerminalCancel, req)
+}

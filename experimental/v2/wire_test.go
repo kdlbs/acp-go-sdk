@@ -53,6 +53,8 @@ func TestWire_Payloads(t *testing.T) {
 		{"session_close", &v2.CloseSessionRequest{}},
 		{"session_close_response", &v2.CloseSessionResponse{}},
 		{"session_cancel", &v2.CancelSessionNotification{}},
+		{"terminal_cancel", &v2.CancelTerminalRequest{}},
+		{"terminal_cancel_response", &v2.CancelTerminalResponse{}},
 		{"config_set_select", &v2.SetSessionConfigOptionRequest{}},
 		{"config_set_boolean", &v2.SetSessionConfigOptionRequest{}},
 		{"config_set_response", &v2.SetSessionConfigOptionResponse{}},

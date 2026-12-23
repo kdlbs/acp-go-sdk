@@ -127,6 +127,7 @@ func TestClient_SessionCalls(t *testing.T) {
 	checkClientCall(t, peer, fixtures, "session/set_config_option", "config_set_boolean", "config_set_response", client.SetSessionConfigOption)
 	checkClientCall(t, peer, fixtures, "session/prompt", "prompt_request", "prompt_response", client.Prompt)
 	checkClientCall(t, peer, fixtures, "session/close", "session_close", "session_close_response", client.CloseSession)
+	checkClientCall(t, peer, fixtures, "terminal/cancel", "terminal_cancel", "terminal_cancel_response", client.CancelTerminal)
 }
 
 func expectGated(t *testing.T, p *scriptedPeer, client *v2.ClientSideConnection) {
@@ -141,10 +142,12 @@ func expectGated(t *testing.T, p *scriptedPeer, client *v2.ClientSideConnection)
 	_, prompt := client.Prompt(ctx, v2.PromptRequest{})
 	_, closeSession := client.CloseSession(ctx, v2.CloseSessionRequest{})
 	cancel := client.Cancel(ctx, v2.CancelSessionNotification{})
+	_, cancelTerminal := client.CancelTerminal(ctx, v2.CancelTerminalRequest{})
 	for method, err := range map[string]error{
 		"auth/login": login, "auth/logout": logout, "session/new": newSession,
 		"session/resume": resume, "session/list": list, "session/set_config_option": config,
 		"session/prompt": prompt, "session/close": closeSession, "session/cancel": cancel,
+		"terminal/cancel": cancelTerminal,
 	} {
 		if !errors.Is(err, v2.ErrNotInitialized) {
 			t.Errorf("%s before initialize returned %v", method, err)

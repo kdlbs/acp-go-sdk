@@ -71,6 +71,8 @@
   "session_close": {"sessionId": "session-1"},
   "session_close_response": {"_meta": {"closed": true}},
   "session_cancel": {"sessionId": "session-1"},
+  "terminal_cancel": {"sessionId": "session-1", "terminalId": "terminal-1", "_meta": {"trace": 1}},
+  "terminal_cancel_response": {"_meta": {"accepted": true}},
   "config_set_select": {"sessionId": "session-1", "configId": "mode", "type": "id", "value": "slow"},
   "config_set_boolean": {"sessionId": "session-1", "configId": "review", "type": "boolean", "value": false},
   "config_set_response": {

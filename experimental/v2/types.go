@@ -249,6 +249,16 @@ type CancelSessionNotification struct {
 	Meta      json.RawMessage `json:"_meta,omitempty"`
 }
 
+type CancelTerminalRequest struct {
+	SessionID  SessionID       `json:"sessionId"`
+	TerminalID TerminalID      `json:"terminalId"`
+	Meta       json.RawMessage `json:"_meta,omitempty"`
+}
+
+type CancelTerminalResponse struct {
+	Meta json.RawMessage `json:"_meta,omitempty"`
+}
+
 type PromptRequest struct {
 	SessionID      SessionID       `json:"sessionId"`
 	Prompt         []ContentBlock  `json:"prompt"`

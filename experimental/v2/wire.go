@@ -22,6 +22,7 @@ const (
 	AgentMethodSessionSetConfigOption = "session/set_config_option"
 	AgentMethodSessionPrompt          = "session/prompt"
 	AgentMethodSessionCancel          = "session/cancel"
+	AgentMethodTerminalCancel         = "terminal/cancel"
 )
 
 // Client method names.
