@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/coder/acp-go-sdk"
 )
@@ -36,6 +37,12 @@ func (c *ClientSideConnection) handleInbound(ctx context.Context, method string,
 			return nil, dispatchNotification(ctx, method, params, c.handlers.AuthStatusUpdate)
 		case ClientMethodElicitationComplete:
 			return nil, dispatchNotification(ctx, method, params, c.handlers.CompleteElicitation)
+		default:
+			// Extension notifications are ignored by ACP clients; unknown
+			// non-extension methods remain visible in transport diagnostics.
+			if strings.HasPrefix(method, "_") {
+				return nil, nil
+			}
 		}
 	}
 	return nil, acp.NewMethodNotFound(method)
