@@ -176,3 +176,100 @@ func assertState(t *testing.T, note v2.UpdateSessionNotification, state v2.Sessi
 		t.Fatalf("state stop reason = %q (present %v), want %q", got, present, reason)
 	}
 }
+
+func TestUsageUpdate_IndependentOptionalFields(t *testing.T) {
+	t.Run("full", func(t *testing.T) {
+		raw := []byte(`{"sessionUpdate":"usage_update","used":12,"size":100,"cost":{"amount":1.25,"currency":"USD"}}`)
+		var update v2.SessionUpdate
+		if err := json.Unmarshal(raw, &update); err != nil {
+			t.Fatal(err)
+		}
+		usage := update.Value.(*v2.UsageUpdate)
+		used, ok := usage.Used.Get()
+		if !ok || used != 12 {
+			t.Fatalf("used = %v %v", used, ok)
+		}
+		size, ok := usage.Size.Get()
+		if !ok || size != 100 {
+			t.Fatalf("size = %v %v", size, ok)
+		}
+		cost, ok := usage.Cost.Get()
+		if !ok || cost.Amount.String() != "1.25" || cost.Currency != "USD" {
+			t.Fatalf("cost = %+v %v", cost, ok)
+		}
+		out, err := json.Marshal(update)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertWireJSON(t, out, raw)
+	})
+
+	cases := []struct {
+		name     string
+		raw      string
+		usedSet  bool
+		usedNull bool
+		used     uint64
+		sizeSet  bool
+		sizeNull bool
+		size     uint64
+		costSet  bool
+		costNull bool
+		cost     string
+		costBad  bool
+		metaSet  bool
+		metaNull bool
+		wantJSON string
+	}{
+		{"used only", `{"sessionUpdate":"usage_update","used":12}`, true, false, 12, false, false, 0, false, false, "", false, false, false, `{"sessionUpdate":"usage_update","used":12}`},
+		{"size only", `{"sessionUpdate":"usage_update","size":100}`, false, false, 0, true, false, 100, false, false, "", false, false, false, `{"sessionUpdate":"usage_update","size":100}`},
+		{"null clears used", `{"sessionUpdate":"usage_update","used":null,"size":100}`, true, true, 0, true, false, 100, false, false, "", false, false, false, `{"sessionUpdate":"usage_update","used":null,"size":100}`},
+		{"null clears size", `{"sessionUpdate":"usage_update","used":12,"size":null}`, true, false, 12, true, true, 0, false, false, "", false, false, false, `{"sessionUpdate":"usage_update","used":12,"size":null}`},
+		{"zero distinct from omitted", `{"sessionUpdate":"usage_update","used":0,"size":0}`, true, false, 0, true, false, 0, false, false, "", false, false, false, `{"sessionUpdate":"usage_update","used":0,"size":0}`},
+		{"cost only", `{"sessionUpdate":"usage_update","cost":{"amount":0,"currency":"USD"}}`, false, false, 0, false, false, 0, true, false, "0", false, false, false, `{"sessionUpdate":"usage_update","cost":{"amount":0,"currency":"USD"}}`},
+		{"cost null", `{"sessionUpdate":"usage_update","used":5,"cost":null}`, true, false, 5, false, false, 0, true, true, "", false, false, false, `{"sessionUpdate":"usage_update","used":5,"cost":null}`},
+		{"metadata only", `{"sessionUpdate":"usage_update","_meta":{"sample":true}}`, false, false, 0, false, false, 0, false, false, "", false, true, false, `{"sessionUpdate":"usage_update","_meta":{"sample":true}}`},
+		{"malformed cost keeps counts", `{"sessionUpdate":"usage_update","used":12,"size":100,"cost":{"amount":"bad","currency":"USD"}}`, true, false, 12, true, false, 100, false, false, "", true, false, false, ``},
+		{"false cost keeps metadata", `{"sessionUpdate":"usage_update","used":12,"cost":"wrong","_meta":{"x":1}}`, true, false, 12, false, false, 0, false, false, "", true, true, false, ``},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			var update v2.SessionUpdate
+			if err := json.Unmarshal([]byte(tt.raw), &update); err != nil {
+				t.Fatal(err)
+			}
+			usage, ok := update.Value.(*v2.UsageUpdate)
+			if !ok {
+				t.Fatalf("value = %T", update.Value)
+			}
+			if usage.Used.IsSet() != tt.usedSet || usage.Used.IsNull() != tt.usedNull {
+				t.Fatalf("used state = set:%v null:%v", usage.Used.IsSet(), usage.Used.IsNull())
+			}
+			if got, ok := usage.Used.Get(); ok != (tt.usedSet && !tt.usedNull) || (ok && got != tt.used) {
+				t.Fatalf("used = %v %v", got, ok)
+			}
+			if usage.Size.IsSet() != tt.sizeSet || usage.Size.IsNull() != tt.sizeNull {
+				t.Fatalf("size state = set:%v null:%v", usage.Size.IsSet(), usage.Size.IsNull())
+			}
+			if got, ok := usage.Size.Get(); ok != (tt.sizeSet && !tt.sizeNull) || (ok && got != tt.size) {
+				t.Fatalf("size = %v %v", got, ok)
+			}
+			if usage.Cost.IsSet() != tt.costSet || usage.Cost.IsNull() != tt.costNull || usage.CostInvalid != tt.costBad {
+				t.Fatalf("cost state = set:%v null:%v invalid:%v", usage.Cost.IsSet(), usage.Cost.IsNull(), usage.CostInvalid)
+			}
+			if cost, ok := usage.Cost.Get(); ok && cost.Amount.String() != tt.cost {
+				t.Fatalf("cost amount = %q", cost.Amount)
+			}
+			if usage.Meta.IsSet() != tt.metaSet || usage.Meta.IsNull() != tt.metaNull {
+				t.Fatalf("meta state = set:%v null:%v", usage.Meta.IsSet(), usage.Meta.IsNull())
+			}
+			if tt.wantJSON != "" {
+				out, err := json.Marshal(update)
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertWireJSON(t, out, json.RawMessage(tt.wantJSON))
+			}
+		})
+	}
+}

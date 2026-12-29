@@ -124,7 +124,7 @@ func (u *SessionUpdate) UnmarshalJSON(data []byte) error {
 	case UpdatePlanRemoved:
 		value, required = &PlanRemoved{}, []string{"planId"}
 	case UpdateUsage:
-		value, required = &UsageUpdate{}, []string{"used", "size"}
+		value = &UsageUpdate{}
 	case UpdateNotice:
 		value, required = &Notice{}, []string{"severity", "title"}
 	case UpdateCompaction:

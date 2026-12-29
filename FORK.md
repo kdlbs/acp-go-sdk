@@ -180,6 +180,12 @@ that error, the application can start a fresh process and connect its v1 client.
 The paired-pipe tests cover both prompt acknowledgement orders, replay,
 negotiation, callback cancellation, and notification drain after EOF.
 
+Usage updates decode `used`, `size`, `cost` and `_meta` independently. `used`
+and `size` use `acp.Optional[uint64]` so omission, explicit null and zero stay
+distinct and unset fields are omitted on output. A malformed cost leaves the
+valid counts usable, keeps `Cost` unset and reports `CostInvalid`; an explicit
+null cost remains a clear. Tests: `TestUsageUpdate_IndependentOptionalFields`.
+
 ### 11. Bounded outbound extension requests
 
 `ClientSideConnection.BeginBoundedExtension` requires a context with a
