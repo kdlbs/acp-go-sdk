@@ -2,7 +2,7 @@
 
 This repository is a fork of [`coder/acp-go-sdk`](https://github.com/coder/acp-go-sdk),
 maintained for [Kandev](https://github.com/kdlbs/kandev). Its bindings are
-generated from ACP schema 1.28.0, and it adds the changes below. Everything here
+generated from ACP schema 1.39.1, and it adds the changes below. Everything here
 exists because Kandev needs behavior that upstream does not provide; keep this
 file current when the fork's delta changes.
 
@@ -237,6 +237,36 @@ Always close a non-nil handle when it is no longer needed, even if it came with
 a write error. Ordinary extension calls retain their API and response parsing.
 No schema or generated bindings changed.
 
+### 12. Schema 1.39.1 compatibility
+
+The v1 bindings are generated from ACP schema 1.39.1 (including the draft
+artifacts). The fork keeps existing consumers compiling and preserves legacy
+wire payloads:
+
+- `PromptResponse.Usage`, `IdleStateUpdate.Usage` and `StateUpdateIdle.Usage`
+  retain the pre-1.39 `usage` JSON field (`*Usage`, optional).
+- `PlanUpdateContent.File` / `PlanUpdateContentFile` keep the legacy `file`
+  plan variant alongside the new markdown `path` field.
+- `UnstableSystemPromptMode` and its constants alias `SystemPromptMode`.
+- New 1.39.1 methods (`auth/status`, `auth/status_update`, `session/options`,
+  `session/set_title` and newly added unstable methods) dispatch through
+  optional single-method handler assertions. They are omitted from the
+  required `Agent`, `Client`, `AgentExperimental` and `ClientExperimental`
+  interfaces so existing implementations compile unchanged. Unsubscribed
+  notifications are silent; request handlers return method-not-found.
+- Auth status snapshots skip invalid accounts (`AuthAccount` requires a
+  nonempty label), default malformed optional account lists, and map unknown
+  states to `AuthStateUnknown`.
+- Union variant discriminators excluded by a schema `not` constraint are
+  rejected against the original discriminator during decoding when the
+  generated variant has no discriminator field (`InitialSessionConfigOption`
+  and `SetSessionConfigOptionRequest` reject boolean-tagged string values).
+
+Tests: `TestGenerator_ForkCompatibility`, `TestInitialConfigOption_DiscriminatorValidation`,
+`TestSetConfigOption_DiscriminatorValidation`, `TestLegacyUsage_FieldsRoundTrip`,
+`TestLegacyFilePlan_RoundTrip`, `TestAuthStatus_SnapshotFiltering`,
+`TestClientAuthStatusUpdate_OptionalSilent`.
+
 ## Code generation is self-contained
 
 `cmd/generate` emits every fork-specific addition, so `make version` (or
@@ -247,6 +277,9 @@ No schema or generated bindings changed.
 - The four `LegacyModels *LegacyModels` fields on `NewSessionResponse`,
   `LoadSessionResponse`, `ResumeSessionResponse`, and `UnstableForkSessionResponse`
   (`needsLegacyModelsField` in `cmd/generate/internal/emit/types.go`).
+- The legacy `Usage` field on `PromptResponse`, `IdleStateUpdate`, and
+  `StateUpdateIdle` (`needsLegacyUsageField`), the legacy `file` plan variant,
+  and the optional dispatch table for newly added methods.
 
 `TestGenerator_ForkCompatibility` checks these generated fields and the known-method
 guard against the current schema. Runtime tests verify legacy model decoding,

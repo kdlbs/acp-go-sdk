@@ -132,6 +132,94 @@ func TestGenerator_ForkCompatibility(t *testing.T) {
 		}
 	}
 
+	typesFile, err := parser.ParseFile(token.NewFileSet(), filepath.Join(out, "types_gen.go"), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFields := map[string]map[string][2]string{
+		"PromptResponse":  {"Usage": {"*Usage", "usage,omitempty"}},
+		"IdleStateUpdate": {"Usage": {"*Usage", "usage,omitempty"}},
+	}
+	foundFields := map[string]map[string]bool{}
+	ast.Inspect(typesFile, func(node ast.Node) bool {
+		spec, ok := node.(*ast.TypeSpec)
+		if !ok {
+			return true
+		}
+		fields, wanted := wantFields[spec.Name.Name]
+		if !wanted {
+			return true
+		}
+		structure, ok := spec.Type.(*ast.StructType)
+		if !ok {
+			return true
+		}
+		for _, field := range structure.Fields.List {
+			if len(field.Names) != 1 {
+				continue
+			}
+			name := field.Names[0].Name
+			want, needed := fields[name]
+			if !needed {
+				continue
+			}
+			var gotType string
+			if star, ok := field.Type.(*ast.StarExpr); ok {
+				if ident, ok := star.X.(*ast.Ident); ok {
+					gotType = "*" + ident.Name
+				}
+			} else if ident, ok := field.Type.(*ast.Ident); ok {
+				gotType = ident.Name
+			}
+			var gotTag string
+			if field.Tag != nil {
+				if tag, err := strconv.Unquote(field.Tag.Value); err == nil {
+					gotTag = reflect.StructTag(tag).Get("json")
+				}
+			}
+			if gotType != want[0] || gotTag != want[1] {
+				t.Errorf("%s.%s = %s %q, want %s %q", spec.Name.Name, name, gotType, gotTag, want[0], want[1])
+				continue
+			}
+			if foundFields[spec.Name.Name] == nil {
+				foundFields[spec.Name.Name] = map[string]bool{}
+			}
+			foundFields[spec.Name.Name][name] = true
+		}
+		return false
+	})
+	for typeName, fields := range wantFields {
+		for field := range fields {
+			if !foundFields[typeName][field] {
+				t.Errorf("%s lost legacy field %s during generation", typeName, field)
+			}
+		}
+	}
+	// Legacy file plan variant must remain in PlanUpdateContent.
+	planFile := false
+	ast.Inspect(typesFile, func(node ast.Node) bool {
+		spec, ok := node.(*ast.TypeSpec)
+		if !ok || spec.Name.Name != "PlanUpdateContent" {
+			return true
+		}
+		structure, ok := spec.Type.(*ast.StructType)
+		if !ok {
+			return true
+		}
+		for _, field := range structure.Fields.List {
+			if len(field.Names) == 1 && field.Names[0].Name == "File" {
+				if star, ok := field.Type.(*ast.StarExpr); ok {
+					if ident, ok := star.X.(*ast.Ident); ok && ident.Name == "PlanUpdateContentFile" {
+						planFile = true
+					}
+				}
+			}
+		}
+		return false
+	})
+	if !planFile {
+		t.Error("PlanUpdateContent lost the legacy file variant during generation")
+	}
 	client, err := parser.ParseFile(token.NewFileSet(), filepath.Join(out, "client_gen.go"), nil, 0)
 	if err != nil {
 		t.Fatal(err)

@@ -11,6 +11,24 @@ import (
 	"github.com/coder/acp-go-sdk/cmd/generate/internal/load"
 )
 
+// optionalForkMethod lists methods added by schema upgrades after the fork's
+// baseline. They remain available through optional handler interfaces so
+// existing Client/Agent implementations keep compiling. Notifications are
+// silently ignored when no handler implements them.
+var optionalForkMethods = map[string]bool{
+	"AuthStatus":                true,
+	"SessionOptions":            true,
+	"SetSessionTitle":           true,
+	"AuthStatusUpdate":          true,
+	"UnstableQuotaStatus":       true,
+	"UnstableArchiveSession":    true,
+	"UnstableSessionStatus":     true,
+	"UnstableUnarchiveSession":  true,
+	"UnstableQuotaStatusUpdate": true,
+}
+
+func optionalMethod(methodName string) bool { return optionalForkMethods[methodName] }
+
 // WriteDispatchJen emits agent_gen.go and client_gen.go with handlers and wrappers.
 func WriteDispatchJen(outDir string, schema *load.Schema, meta *load.Meta) error {
 	groups := ir.BuildMethodGroups(schema, meta)
@@ -48,7 +66,7 @@ func WriteDispatchJen(outDir string, schema *load.Schema, meta *load.Meta) error
 				)
 			}
 			callName := ir.DispatchMethodNameForNotification(k, mi.Notif)
-			pre, recv := jAgentAssert(mi.Binding, callName, mi.Notif, "", false)
+			pre, recv := jAgentAssert(mi.Binding, callName, mi.Notif, "", false, optionalMethod(callName))
 			if pre != nil {
 				caseBody = append(caseBody, pre...)
 			}
@@ -58,7 +76,7 @@ func WriteDispatchJen(outDir string, schema *load.Schema, meta *load.Meta) error
 			nullResp := ir.IsNullResponse(schema.Defs[respName])
 			caseBody = append(caseBody, jUnmarshalValidate(mi.Req)...)
 			methodName := strings.TrimSuffix(mi.Req, "Request")
-			pre, recv := jAgentAssert(mi.Binding, methodName, mi.Req, respName, !nullResp)
+			pre, recv := jAgentAssert(mi.Binding, methodName, mi.Req, respName, !nullResp, optionalMethod(methodName))
 			if pre != nil {
 				caseBody = append(caseBody, pre...)
 			}
@@ -179,7 +197,7 @@ func WriteDispatchJen(outDir string, schema *load.Schema, meta *load.Meta) error
 		if mi.Notif != "" {
 			body = append(body, jUnmarshalValidate(mi.Notif)...)
 			callName := ir.DispatchMethodNameForNotification(k, mi.Notif)
-			pre, recv := jClientAssert(mi.Binding, callName, mi.Notif, "", false)
+			pre, recv := jClientAssert(mi.Binding, callName, mi.Notif, "", false, optionalMethod(callName))
 			if pre != nil {
 				body = append(body, pre...)
 			}
@@ -189,7 +207,7 @@ func WriteDispatchJen(outDir string, schema *load.Schema, meta *load.Meta) error
 			nullResp := ir.IsNullResponse(schema.Defs[respName])
 			body = append(body, jUnmarshalValidate(mi.Req)...)
 			methodName := strings.TrimSuffix(mi.Req, "Request")
-			pre, recv := jClientAssert(mi.Binding, methodName, mi.Req, respName, !nullResp)
+			pre, recv := jClientAssert(mi.Binding, methodName, mi.Req, respName, !nullResp, optionalMethod(methodName))
 			if pre != nil {
 				body = append(body, pre...)
 			}

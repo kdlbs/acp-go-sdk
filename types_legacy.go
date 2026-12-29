@@ -57,3 +57,12 @@ func (c *ClientSideConnection) UnstableSetSessionModel(
 	resp, err := SendRequest[UnstableSetSessionModelResponse](c.conn, ctx, LegacyAgentMethodSessionSetModel, params)
 	return resp, err
 }
+
+// UnstableSystemPromptMode and its constants keep the pre-1.39 names used by
+// legacy fork consumers. The unstable system prompt now uses SystemPromptMode.
+type UnstableSystemPromptMode = SystemPromptMode
+
+const (
+	UnstableSystemPromptModeAppend   = SystemPromptModeAppend
+	UnstableSystemPromptModeOverride = SystemPromptModeOverride
+)

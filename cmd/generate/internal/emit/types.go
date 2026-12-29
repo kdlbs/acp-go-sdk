@@ -359,6 +359,13 @@ func WriteTypesJen(outDir string, schema *load.Schema, meta *load.Meta) error {
 					Id("LegacyModels").Op("*").Id("LegacyModels").Tag(map[string]string{"json": "models,omitempty"}),
 				)
 			}
+			if needsLegacyUsageField(name) {
+				st = append(
+					st,
+					Comment("kandev: Usage preserves the pre-1.39 prompt and idle usage payload still emitted by legacy agents."),
+					Id("Usage").Op("*").Id("Usage").Tag(map[string]string{"json": "usage,omitempty"}),
+				)
+			}
 			if preservesUnevaluatedProperties(def) {
 				st = append(st, Id("Extra").Map(String()).Qual("encoding/json", "RawMessage").Tag(map[string]string{"json": "-"}))
 			}
@@ -412,7 +419,7 @@ func WriteTypesJen(outDir string, schema *load.Schema, meta *load.Meta) error {
 		// Note: union wrappers get a generic Validate emitted in emitUnion,
 		// so skip emitValidateJen for types that already have a union Validate.
 		hasUnionValidate := len(def.AnyOf) > 0 || (len(def.OneOf) > 0 && !isStringConstUnion(def))
-		if !hasUnionValidate && (strings.HasSuffix(name, "Request") || strings.HasSuffix(name, "Response") || strings.HasSuffix(name, "Notification") || name == "ToolCallUpdate") {
+		if !hasUnionValidate && (strings.HasSuffix(name, "Request") || strings.HasSuffix(name, "Response") || strings.HasSuffix(name, "Notification") || name == "ToolCallUpdate" || name == "AuthAccount") {
 			emitValidateJen(f, name, def)
 		}
 	}
@@ -428,6 +435,13 @@ func WriteTypesJen(outDir string, schema *load.Schema, meta *load.Meta) error {
 		wire := meta.AgentMethods[k]
 		mi := groups["agent|"+wire]
 		if mi == nil {
+			continue
+		}
+		if mi.Notif != "" {
+			if optionalMethod(ir.DispatchMethodNameForNotification(k, mi.Notif)) {
+				continue
+			}
+		} else if mi.Req != "" && optionalMethod(strings.TrimSuffix(mi.Req, "Request")) {
 			continue
 		}
 		target := &agentMethods
@@ -472,6 +486,13 @@ func WriteTypesJen(outDir string, schema *load.Schema, meta *load.Meta) error {
 		wire := meta.ClientMethods[k]
 		mi := groups["client|"+wire]
 		if mi == nil {
+			continue
+		}
+		if mi.Notif != "" {
+			if optionalMethod(ir.DispatchMethodNameForNotification(k, mi.Notif)) {
+				continue
+			}
+		} else if mi.Req != "" && optionalMethod(strings.TrimSuffix(mi.Req, "Request")) {
 			continue
 		}
 		target := &clientStable
@@ -529,6 +550,15 @@ func needsLegacyModelsField(name string, def *load.Definition) bool {
 	}
 	switch name {
 	case "NewSessionResponse", "LoadSessionResponse", "ResumeSessionResponse", "ForkSessionResponse", "UnstableForkSessionResponse":
+		return true
+	default:
+		return false
+	}
+}
+
+func needsLegacyUsageField(name string) bool {
+	switch name {
+	case "PromptResponse", "IdleStateUpdate", "StateUpdateIdle":
 		return true
 	default:
 		return false
@@ -665,7 +695,7 @@ func emitUnionVariantValidate(f *File, name string, schema *load.Schema, propert
 				}
 			}
 		}
-		if discriminator != "" && len(reservedDiscriminatorValues) > 0 {
+		if discriminator != "" && len(reservedDiscriminatorValues) > 0 && properties[discriminator] != nil {
 			field := util.ToExportedField(discriminator)
 			g.Switch(Id("v").Dot(field)).BlockFunc(func(sw *Group) {
 				for _, value := range reservedDiscriminatorValues {
@@ -712,6 +742,12 @@ func resolveDefinition(schema *load.Schema, definition *load.Definition) *load.D
 
 func emitValidateJen(f *File, name string, def *load.Definition) {
 	switch name {
+	case "AuthAccount":
+		f.Func().Params(Id("v").Op("*").Id("AuthAccount")).Id("Validate").Params().Params(Error()).Block(
+			If(Id("v").Dot("Label").Op("==").Lit("")).Block(Return(Qual("fmt", "Errorf").Call(Lit("label is required")))),
+			Return(Nil()),
+		)
+		return
 	case "ToolCallUpdate":
 		f.Func().Params(Id("t").Op("*").Id("ToolCallUpdate")).Id("Validate").Params().Params(Error()).Block(
 			If(Id("t").Dot("ToolCallId").Op("==").Lit("")).Block(Return(Qual("fmt", "Errorf").Call(Lit("toolCallId is required")))),
@@ -1156,10 +1192,48 @@ func emitUnion(f *File, name string, schema *load.Schema, parentDef *load.Defini
 		constPairs        [][2]string
 		isNull            bool
 		hasValidate       bool
+		reservedDisc      []string
 		description       string
 	}
 	variants := []variantInfo{}
 	alternatives := expandUnionAlternatives(schema, defs)
+	if name == "PlanUpdateContent" {
+		hasFile := false
+		for _, alt := range alternatives {
+			if alt.def != nil {
+				if td := alt.def.Properties["type"]; td != nil && td.Const == "file" {
+					hasFile = true
+				}
+			}
+		}
+		if !hasFile {
+			fileVariant := &load.Definition{
+				Type:        "object",
+				Title:       "file",
+				Description: "A URI pointing to a file containing the plan.",
+				Properties: map[string]*load.Definition{
+					"type":   {Type: "string", Const: "file"},
+					"planId": {Ref: "#/$defs/PlanId"},
+					"uri":    {Type: "string", Description: "The URI of the file containing the plan."},
+					"_meta":  {Type: []any{"object", "null"}, AdditionalProperties: json.RawMessage("true"), DefaultOnError: true},
+				},
+				Required: []string{"type", "planId", "uri"},
+			}
+			inserted := false
+			for i, alt := range alternatives {
+				if alt.def != nil {
+					if td := alt.def.Properties["type"]; td != nil && td.Const == "markdown" {
+						alternatives = append(alternatives[:i], append([]unionAlternative{{def: fileVariant}}, alternatives[i:]...)...)
+						inserted = true
+						break
+					}
+				}
+			}
+			if !inserted {
+				alternatives = append(alternatives, unionAlternative{def: fileVariant})
+			}
+		}
+	}
 	discKey := ""
 	// Use schema's explicit discriminator if available
 	if parentDef != nil && parentDef.Discriminator != nil {
@@ -1345,6 +1419,13 @@ func emitUnion(f *File, name string, schema *load.Schema, parentDef *load.Defini
 					}
 					st = append(st, Id(field).Add(objectFieldType(tname, pk, pDef)).Tag(map[string]string{"json": tag}))
 				}
+				if needsLegacyUsageField(tname) {
+					st = append(
+						st,
+						Comment("kandev: Usage preserves the pre-1.39 prompt and idle usage payload still emitted by legacy agents."),
+						Id("Usage").Op("*").Id("Usage").Tag(map[string]string{"json": "usage,omitempty"}),
+					)
+				}
 				if preserveUnknown {
 					st = append(
 						st,
@@ -1385,7 +1466,11 @@ func emitUnion(f *File, name string, schema *load.Schema, parentDef *load.Defini
 				if preserveUnknown {
 					emitOpenObjectJSONMethods(f, tname, mergedVariantProps)
 				}
-				emitObjectUnmarshal(f, tname, mergedVariantProps, preserveUnknown)
+				decodeReserved := reservedDiscriminatorValues
+				if mergedVariantProps[discKey] != nil {
+					decodeReserved = nil
+				}
+				emitObjectUnmarshalWithReserved(f, tname, mergedVariantProps, preserveUnknown, discKey, decodeReserved)
 				emitUnionVariantValidate(f, tname, schema, mergedVariantProps, combinedRequired, discKey, reservedDiscriminatorValues)
 			}
 		skipStructEmit:
@@ -1401,6 +1486,7 @@ func emitUnion(f *File, name string, schema *load.Schema, parentDef *load.Defini
 			constPairs:        consts,
 			isNull:            isNull,
 			hasValidate:       isObj && ref == "",
+			reservedDisc:      reservedDiscriminatorValues,
 			description:       v.Description,
 		})
 	}

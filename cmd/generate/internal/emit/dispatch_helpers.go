@@ -23,13 +23,23 @@ func jUnmarshalValidate(typeName string) []Code {
 	}
 }
 
+func missingHandlerReturn(hasResponse bool) Code {
+	if !hasResponse {
+		return Return(Nil(), Nil())
+	}
+	return Return(Nil(), Id("NewMethodNotFound").Call(Id("method")))
+}
+
 // jAgentAssert returns prelude for interface assertions and the receiver name.
-func jAgentAssert(binding ir.MethodBinding, methodName, paramType, respType string, hasResponse bool) ([]Code, string) {
+func jAgentAssert(binding ir.MethodBinding, methodName, paramType, respType string, hasResponse, optional bool) ([]Code, string) {
+	if optional {
+		return jSingleMethodAssert(Id("a").Dot("agent"), "exp", methodName, paramType, respType, hasResponse)
+	}
 	switch binding {
 	case ir.BindAgentLoader:
 		return []Code{
 			List(Id("loader"), Id("ok")).Op(":=").Id("a").Dot("agent").Assert(Id("AgentLoader")),
-			If(Op("!").Id("ok")).Block(Return(Nil(), Id("NewMethodNotFound").Call(Id("method")))),
+			If(Op("!").Id("ok")).Block(missingHandlerReturn(hasResponse)),
 		}, "loader"
 	case ir.BindAgentExperimental:
 		return jSingleMethodAssert(Id("a").Dot("agent"), "exp", methodName, paramType, respType, hasResponse)
@@ -39,7 +49,10 @@ func jAgentAssert(binding ir.MethodBinding, methodName, paramType, respType stri
 }
 
 // jClientAssert returns prelude for interface assertions and the receiver name.
-func jClientAssert(binding ir.MethodBinding, methodName, paramType, respType string, hasResponse bool) ([]Code, string) {
+func jClientAssert(binding ir.MethodBinding, methodName, paramType, respType string, hasResponse, optional bool) ([]Code, string) {
+	if optional {
+		return jSingleMethodAssert(Id("c").Dot("client"), "exp", methodName, paramType, respType, hasResponse)
+	}
 	switch binding {
 	case ir.BindClientExperimental:
 		return jSingleMethodAssert(Id("c").Dot("client"), "exp", methodName, paramType, respType, hasResponse)
@@ -56,7 +69,7 @@ func jClientAssert(binding ir.MethodBinding, methodName, paramType, respType str
 	case ir.BindClientTerminal:
 		return []Code{
 			List(Id("t"), Id("ok")).Op(":=").Id("c").Dot("client").Assert(Id("ClientTerminal")),
-			If(Op("!").Id("ok")).Block(Return(Nil(), Id("NewMethodNotFound").Call(Id("method")))),
+			If(Op("!").Id("ok")).Block(missingHandlerReturn(hasResponse)),
 		}, "t"
 	default:
 		return nil, "c.client"
@@ -74,7 +87,7 @@ func jSingleMethodAssert(receiver Code, assertedName, methodName, paramType, res
 	})
 	return []Code{
 		List(Id(assertedName), Id("ok")).Op(":=").Add(receiver).Assert(ifaceType),
-		If(Op("!").Id("ok")).Block(Return(Nil(), Id("NewMethodNotFound").Call(Id("method")))),
+		If(Op("!").Id("ok")).Block(missingHandlerReturn(hasResponse)),
 	}, assertedName
 }
 

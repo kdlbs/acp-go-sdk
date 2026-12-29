@@ -9,6 +9,8 @@ import (
 
 func (c *ClientSideConnection) isKnownMethod(method string) bool {
 	switch method {
+	case ClientMethodAuthStatusUpdate:
+		return true
 	case ClientMethodElicitationComplete:
 		return true
 	case ClientMethodElicitationCreate:
@@ -18,6 +20,8 @@ func (c *ClientSideConnection) isKnownMethod(method string) bool {
 	case ClientMethodFsWriteTextFile:
 		return true
 	case ClientMethodMcpMessage:
+		return true
+	case ClientMethodQuotaStatusUpdate:
 		return true
 	case ClientMethodSessionRequestPermission:
 		return true
@@ -39,6 +43,24 @@ func (c *ClientSideConnection) isKnownMethod(method string) bool {
 }
 func (c *ClientSideConnection) handle(ctx context.Context, method string, params json.RawMessage) (any, *RequestError) {
 	switch method {
+	case ClientMethodAuthStatusUpdate:
+		var p AuthStatusUpdateNotification
+		if err := json.Unmarshal(params, &p); err != nil {
+			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
+		}
+		if err := p.Validate(); err != nil {
+			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
+		}
+		exp, ok := c.client.(interface {
+			AuthStatusUpdate(context.Context, AuthStatusUpdateNotification) error
+		})
+		if !ok {
+			return nil, nil
+		}
+		if err := exp.AuthStatusUpdate(ctx, p); err != nil {
+			return nil, toReqErr(err)
+		}
+		return nil, nil
 	case ClientMethodElicitationComplete:
 		var p CompleteElicitationNotification
 		if err := json.Unmarshal(params, &p); err != nil {
@@ -55,7 +77,7 @@ func (c *ClientSideConnection) handle(ctx context.Context, method string, params
 				UnstableCompleteElicitation(context.Context, CompleteElicitationNotification) error
 			})
 			if !ok {
-				return nil, NewMethodNotFound(method)
+				return nil, nil
 			}
 			if err := legacy.UnstableCompleteElicitation(ctx, p); err != nil {
 				return nil, toReqErr(err)
@@ -140,6 +162,24 @@ func (c *ClientSideConnection) handle(ctx context.Context, method string, params
 			return nil, toReqErr(err)
 		}
 		return resp, nil
+	case ClientMethodQuotaStatusUpdate:
+		var p UnstableQuotaStatusUpdateNotification
+		if err := json.Unmarshal(params, &p); err != nil {
+			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
+		}
+		if err := p.Validate(); err != nil {
+			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
+		}
+		exp, ok := c.client.(interface {
+			UnstableQuotaStatusUpdate(context.Context, UnstableQuotaStatusUpdateNotification) error
+		})
+		if !ok {
+			return nil, nil
+		}
+		if err := exp.UnstableQuotaStatusUpdate(ctx, p); err != nil {
+			return nil, toReqErr(err)
+		}
+		return nil, nil
 	case ClientMethodSessionRequestPermission:
 		var p RequestPermissionRequest
 		if err := json.Unmarshal(params, &p); err != nil {
@@ -234,6 +274,10 @@ func (c *ClientSideConnection) handle(ctx context.Context, method string, params
 		return nil, NewMethodNotFound(method)
 	}
 }
+func (c *ClientSideConnection) AuthStatus(ctx context.Context, params AuthStatusRequest) (AuthStatusResponse, error) {
+	resp, err := SendRequest[AuthStatusResponse](c.conn, ctx, AgentMethodAuthStatus, params)
+	return resp, err
+}
 func (c *ClientSideConnection) Authenticate(ctx context.Context, params AuthenticateRequest) (AuthenticateResponse, error) {
 	resp, err := SendRequest[AuthenticateResponse](c.conn, ctx, AgentMethodAuthenticate, params)
 	return resp, err
@@ -259,6 +303,14 @@ func (c *ClientSideConnection) UnstableListProviders(ctx context.Context, params
 }
 func (c *ClientSideConnection) UnstableSetProvider(ctx context.Context, params UnstableSetProviderRequest) (UnstableSetProviderResponse, error) {
 	resp, err := SendRequest[UnstableSetProviderResponse](c.conn, ctx, AgentMethodProvidersSet, params)
+	return resp, err
+}
+func (c *ClientSideConnection) UnstableQuotaStatus(ctx context.Context, params UnstableQuotaStatusRequest) (UnstableQuotaStatusResponse, error) {
+	resp, err := SendRequest[UnstableQuotaStatusResponse](c.conn, ctx, AgentMethodQuotaStatus, params)
+	return resp, err
+}
+func (c *ClientSideConnection) UnstableArchiveSession(ctx context.Context, params UnstableArchiveSessionRequest) (UnstableArchiveSessionResponse, error) {
+	resp, err := SendRequest[UnstableArchiveSessionResponse](c.conn, ctx, AgentMethodSessionArchive, params)
 	return resp, err
 }
 func (c *ClientSideConnection) Cancel(ctx context.Context, params CancelNotification) error {
@@ -288,6 +340,10 @@ func (c *ClientSideConnection) NewSession(ctx context.Context, params NewSession
 	resp, err := SendRequest[NewSessionResponse](c.conn, ctx, AgentMethodSessionNew, params)
 	return resp, err
 }
+func (c *ClientSideConnection) SessionOptions(ctx context.Context, params SessionOptionsRequest) (SessionOptionsResponse, error) {
+	resp, err := SendRequest[SessionOptionsResponse](c.conn, ctx, AgentMethodSessionOptions, params)
+	return resp, err
+}
 func (c *ClientSideConnection) Prompt(ctx context.Context, params PromptRequest) (PromptResponse, error) {
 	resp, err := SendRequest[PromptResponse](c.conn, ctx, AgentMethodSessionPrompt, params)
 	if err != nil {
@@ -307,5 +363,17 @@ func (c *ClientSideConnection) SetSessionConfigOption(ctx context.Context, param
 }
 func (c *ClientSideConnection) SetSessionMode(ctx context.Context, params SetSessionModeRequest) (SetSessionModeResponse, error) {
 	resp, err := SendRequest[SetSessionModeResponse](c.conn, ctx, AgentMethodSessionSetMode, params)
+	return resp, err
+}
+func (c *ClientSideConnection) SetSessionTitle(ctx context.Context, params SetSessionTitleRequest) (SetSessionTitleResponse, error) {
+	resp, err := SendRequest[SetSessionTitleResponse](c.conn, ctx, AgentMethodSessionSetTitle, params)
+	return resp, err
+}
+func (c *ClientSideConnection) UnstableSessionStatus(ctx context.Context, params UnstableSessionStatusRequest) (UnstableSessionStatusResponse, error) {
+	resp, err := SendRequest[UnstableSessionStatusResponse](c.conn, ctx, AgentMethodSessionStatus, params)
+	return resp, err
+}
+func (c *ClientSideConnection) UnstableUnarchiveSession(ctx context.Context, params UnstableUnarchiveSessionRequest) (UnstableUnarchiveSessionResponse, error) {
+	resp, err := SendRequest[UnstableUnarchiveSessionResponse](c.conn, ctx, AgentMethodSessionUnarchive, params)
 	return resp, err
 }

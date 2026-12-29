@@ -23,6 +23,12 @@ type AgentAuthCapabilities struct {
 	// Optional. Omitted or 'null' both mean the agent does not advertise support.
 	// Supplying '{}' means the agent supports the logout method.
 	Logout *LogoutCapabilities `json:"logout,omitempty"`
+	// Whether the Agent supports the 'auth/status' method.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent does not advertise support.
+	// Supplying '{}' means the Agent supports the 'auth/status' method and can send
+	// 'auth/status_update' notifications.
+	Status *AuthStatusCapabilities `json:"status,omitempty"`
 }
 
 func (v *AgentAuthCapabilities) UnmarshalJSON(data []byte) error {
@@ -54,6 +60,14 @@ func (v *AgentAuthCapabilities) UnmarshalJSON(data []byte) error {
 		raw, ok := object["logout"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.Logout, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["status"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Status, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -100,6 +114,16 @@ type AgentCapabilities struct {
 	// Optional. Omitted or 'null' both mean the agent does not advertise support.
 	// Supplying '{}' means the agent supports provider configuration methods.
 	Providers *ProvidersCapabilities `json:"providers,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Quota capabilities supported by the Agent.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent does not advertise support.
+	// Supplying '{}' means the Agent supports the 'quota/status' method and can send
+	// 'quota/status_update' notifications.
+	Quota *QuotaCapabilities `json:"quota,omitempty"`
 	// Session lifecycle and prompt capabilities advertised by the agent.
 	//
 	// Defaults to {} if unset.
@@ -182,6 +206,14 @@ func (v *AgentCapabilities) UnmarshalJSON(data []byte) error {
 		raw, ok := object["providers"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.Providers, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["quota"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Quota, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -533,6 +565,134 @@ func (v *AudioContent) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// An account or credential the Agent has configured, such as a signed-in user
+// account or an API key.
+//
+// All fields are for display only. Agents MUST NOT put secrets in any field.
+// Clients MUST NOT use the fields as stable account identifiers.
+// Clients SHOULD NOT log 'name', 'email', or 'organization', or send them
+// elsewhere, such as to telemetry.
+//
+// See protocol docs: [Accounts](https://agentclientprotocol.com/protocol/v1/draft/authentication#accounts)
+type AuthAccount struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Whether the Agent currently uses this account by default.
+	//
+	// Several accounts can be active, for example one per provider.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent does not say whether it uses this account.
+	Active *bool `json:"active,omitempty"`
+	// Short description shown with the label, such as the credential source
+	// 'API key helper'. Agents MUST NOT put credentials in this field.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no description is reported.
+	Description *string `json:"description,omitempty"`
+	// Email address of the user.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no email is reported.
+	Email *string `json:"email,omitempty"`
+	// Human-readable name for the account, for example 'Claude Max',
+	// 'OpenAI API key', or 'Vertex AI'. Clients can show it on its own.
+	Label string `json:"label"`
+	// Display name of the user, such as a username or full name.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no name is reported.
+	Name *string `json:"name,omitempty"`
+	// Display name of the organization, team, or workspace the account is using.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no organization is reported.
+	Organization *string `json:"organization,omitempty"`
+}
+
+func (v *AuthAccount) UnmarshalJSON(data []byte) error {
+	type Alias AuthAccount
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = AuthAccount(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded AuthAccount
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["active"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Active, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["description"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Description, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["email"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Email, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["label"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Label, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["name"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Name, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["organization"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Organization, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *AuthAccount) Validate() error {
+	if v.Label == "" {
+		return fmt.Errorf("label is required")
+	}
+	return nil
+}
+
 // Authentication capabilities supported by the client.
 //
 // Advertised during initialization to inform the agent which authentication
@@ -547,9 +707,9 @@ type AuthCapabilities struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Whether the client supports 'terminal' authentication methods.
 	//
-	// The client should set this to 'true' only when it can reproduce the
+	// The client SHOULD set this to 'true' only when it can reproduce the
 	// configured agent invocation in an interactive terminal. When 'true', the
-	// agent may include 'terminal' entries in its authentication methods.
+	// agent MAY include 'terminal' entries in its authentication methods.
 	//
 	// Defaults to false if unset.
 	Terminal bool `json:"terminal,omitempty"`
@@ -610,7 +770,7 @@ type AuthMethodTerminalInline struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Additional arguments to append to the configured agent invocation for terminal auth.
 	Args []string `json:"args,omitempty"`
-	// Optional description providing more details about this authentication method.
+	// Optional human-readable description of this authentication method.
 	Description *string `json:"description,omitempty"`
 	// Additional environment variables to set on the configured agent invocation for terminal auth.
 	// These values override same-named variables in the base launch configuration.
@@ -851,7 +1011,7 @@ type AuthMethodAgent struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Optional description providing more details about this authentication method.
+	// Optional human-readable description of this authentication method.
 	Description *string `json:"description,omitempty"`
 	// Unique identifier for this authentication method.
 	Id AuthMethodId `json:"id"`
@@ -920,7 +1080,7 @@ type AuthMethodId string
 // The client runs the configured agent program as a separate interactive
 // process for the user to authenticate via a TUI. Agents MUST advertise this
 // method only when the client enabled its terminal authentication capability.
-// A zero exit status signals success; any other termination signals failure.
+// A zero exit status signals success. Any other termination signals failure.
 // The client MUST NOT pass this method to 'authenticate'.
 type AuthMethodTerminal struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -931,7 +1091,7 @@ type AuthMethodTerminal struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Additional arguments to append to the configured agent invocation for terminal auth.
 	Args []string `json:"args,omitempty"`
-	// Optional description providing more details about this authentication method.
+	// Optional human-readable description of this authentication method.
 	Description *string `json:"description,omitempty"`
 	// Additional environment variables to set on the configured agent invocation for terminal auth.
 	// These values override same-named variables in the base launch configuration.
@@ -1004,6 +1164,271 @@ func (v *AuthMethodTerminal) UnmarshalJSON(data []byte) error {
 		}
 	}
 	*v = decoded
+	return nil
+}
+
+// The Agent's authentication state.
+//
+// It says whether the user needs to sign in before the Agent can start a session.
+//
+// See protocol docs: [States](https://agentclientprotocol.com/protocol/v1/draft/authentication#states)
+type AuthState string
+
+const (
+	AuthStateAuthenticated   AuthState = "authenticated"
+	AuthStateUnauthenticated AuthState = "unauthenticated"
+	AuthStateNotRequired     AuthState = "not_required"
+	AuthStateUnknown         AuthState = "unknown"
+)
+
+// Authentication status capabilities supported by the Agent.
+//
+// Supplying '{}' means the Agent supports the 'auth/status' method and can send
+// 'auth/status_update' notifications.
+//
+// See protocol docs: [Authentication status](https://agentclientprotocol.com/protocol/v1/draft/authentication#authentication-status)
+type AuthStatusCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *AuthStatusCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias AuthStatusCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = AuthStatusCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded AuthStatusCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// Request parameters for the 'auth/status' method.
+//
+// Asks the Agent for its current authentication status. The request has no
+// parameters of its own.
+//
+// Clients MUST NOT call this method unless the Agent advertises the 'auth.status'
+// capability. Agents MUST NOT change any state when they handle it, and MUST NOT
+// reject it with '-32000' (Authentication required), because Clients call it to
+// learn whether authentication is required.
+//
+// See protocol docs: [Querying the status](https://agentclientprotocol.com/protocol/v1/draft/authentication#querying-the-status)
+type AuthStatusRequest struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *AuthStatusRequest) UnmarshalJSON(data []byte) error {
+	type Alias AuthStatusRequest
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = AuthStatusRequest(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded AuthStatusRequest
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *AuthStatusRequest) Validate() error {
+	return nil
+}
+
+// Response to the 'auth/status' method.
+//
+// Reports whether the user needs to sign in and which accounts the Agent uses.
+//
+// See protocol docs: [Querying the status](https://agentclientprotocol.com/protocol/v1/draft/authentication#querying-the-status)
+type AuthStatusResponse struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The accounts and credentials the Agent has configured, for display only.
+	//
+	// Optional. Omitted and empty are equivalent and mean no accounts are reported.
+	// Agents that hold several accounts or credentials SHOULD list each of them and
+	// mark the ones in use with 'active'.
+	Accounts []AuthAccount `json:"accounts,omitempty"`
+	// Whether the Agent can start a session without the user signing in first.
+	//
+	// Clients use this field to decide whether to offer sign-in. Clients MUST treat
+	// a value they do not recognize as 'unknown'.
+	State AuthState `json:"state"`
+}
+
+func (v *AuthStatusResponse) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded AuthStatusResponse
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["accounts"]
+		if ok {
+			value, err := decodeJSONArray[AuthAccount](raw)
+			if err == nil {
+				decoded.Accounts = value
+			}
+		}
+	}
+	{
+		raw, ok := object["state"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.State, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	switch decoded.State {
+	case AuthStateAuthenticated, AuthStateUnauthenticated, AuthStateNotRequired, AuthStateUnknown:
+	default:
+		decoded.State = AuthStateUnknown
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *AuthStatusResponse) Validate() error {
+	return nil
+}
+
+// Notification the Agent sends when its authentication status changes.
+//
+// Each notification has the same fields as an 'auth/status' result. It is a
+// complete snapshot that replaces the status the Client holds for the
+// whole connection.
+//
+// Agents that advertise 'auth.status' MAY send 'auth/status_update' at any
+// time after 'initialize'.
+//
+// After the first snapshot, the Agent SHOULD send an update only if the new
+// snapshot differs from the previous one. The previous snapshot is the
+// 'auth/status' result or 'auth/status_update' notification the Agent sent
+// most recently on the same connection.
+//
+// See protocol docs: [Status updates](https://agentclientprotocol.com/protocol/v1/draft/authentication#status-updates)
+type AuthStatusUpdateNotification struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The accounts and credentials the Agent has configured, for display only.
+	//
+	// Optional. Omitted and empty are equivalent and mean no accounts are reported.
+	// Agents that hold several accounts or credentials SHOULD list each of them and
+	// mark the ones in use with 'active'.
+	Accounts []AuthAccount `json:"accounts,omitempty"`
+	// Whether the Agent can start a session without the user signing in first.
+	//
+	// Clients use this field to decide whether to offer sign-in. Clients MUST treat
+	// a value they do not recognize as 'unknown'.
+	State AuthState `json:"state"`
+}
+
+func (v *AuthStatusUpdateNotification) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded AuthStatusUpdateNotification
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["accounts"]
+		if ok {
+			value, err := decodeJSONArray[AuthAccount](raw)
+			if err == nil {
+				decoded.Accounts = value
+			}
+		}
+	}
+	{
+		raw, ok := object["state"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.State, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	switch decoded.State {
+	case AuthStateAuthenticated, AuthStateUnauthenticated, AuthStateNotRequired, AuthStateUnknown:
+	default:
+		decoded.State = AuthStateUnknown
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *AuthStatusUpdateNotification) Validate() error {
 	return nil
 }
 
@@ -1547,7 +1972,7 @@ func (v *CancelNotification) Validate() error {
 
 // Notification to cancel an ongoing request.
 //
-// See protocol docs: [Cancellation](https://agentclientprotocol.com/protocol/v1/draft/cancellation)
+// See protocol docs: [Request Cancellation](https://agentclientprotocol.com/protocol/v1/draft/cancellation)
 type CancelRequestNotification struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -1630,30 +2055,24 @@ type ClientCapabilities struct {
 	//
 	// Defaults to {"readTextFile":false,"writeTextFile":false} if unset.
 	Fs FileSystemCapabilities `json:"fs,omitempty"`
-	// **UNSTABLE**
+	// Whether the Client supports 'plan_update' and 'plan_removed' session updates.
 	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
-	// Whether the client supports 'plan_update' and 'plan_removed' session updates.
-	//
-	// Optional. Omitted or 'null' both mean the client does not advertise support.
-	// Supplying '{}' means the client can receive both update types.
+	// Optional. Omitted or 'null' both mean the Client does not advertise support.
+	// Supplying '{}' means the Client can receive both update types.
 	Plan *PlanCapabilities `json:"plan,omitempty"`
 	// Session-related capabilities supported by the client.
 	//
 	// Optional. Omitted or 'null' both mean the client does not advertise any
 	// session-related extensions.
 	Session *ClientSessionCapabilities `json:"session,omitempty"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// Whether the client understands exposed subagent sessions.
 	//
 	// Optional and nullable. Omitted or 'null' both mean the client does not
 	// advertise support.
 	// Supplying '{}' means the client understands child associations, work-state
 	// snapshots, session-directed messages, and restricted-session semantics.
+	//
+	// See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/draft/subagents)
 	Subagents *SubagentCapabilities `json:"subagents,omitempty"`
 	// Whether the Client support all 'terminal/*' methods.
 	//
@@ -1966,18 +2385,46 @@ type ClientSessionCapabilities struct {
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Support for ID-addressed context compaction updates. Omitted or 'null'
-	// means unsupported; '{}' advertises the complete compaction contract.
+	// means unsupported. '{}' advertises the complete compaction contract.
 	Compaction *CompactionCapabilities `json:"compaction,omitempty"`
 	// Config option capabilities supported by the client.
 	//
 	// Omitted or 'null' both mean the client does not advertise support for any
 	// config option extensions.
 	ConfigOptions *SessionConfigOptionsCapabilities `json:"configOptions,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Support for 'cursor_update' session updates.
+	//
+	// Optional. Omitted or 'null' both mean the client does not advertise support.
+	// Supplying '{}' means the client handles 'cursor_update'.
+	Cursors *SessionCursorsCapabilities `json:"cursors,omitempty"`
 	// Support for live user-facing 'notice' session updates.
 	//
 	// Optional. Omitted or 'null' both mean the client does not advertise support.
 	// Supplying '{}' means the client can present notices to the user.
 	Notices *NoticeCapabilities `json:"notices,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Support for 'prompt_suggestions_update' session updates.
+	//
+	// Optional. Omitted or 'null' both mean the client does not advertise support.
+	// Supplying '{}' means the client can offer prompt suggestions made of
+	// 'text' and 'resource_link' content blocks.
+	PromptSuggestions *PromptSuggestionsCapabilities `json:"promptSuggestions,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Support for 'token_usage' session updates.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Client does not advertise support.
+	// Supplying '{}' means the Client handles 'token_usage'.
+	TokenUsage *TokenUsageCapabilities `json:"tokenUsage,omitempty"`
 }
 
 func (v *ClientSessionCapabilities) UnmarshalJSON(data []byte) error {
@@ -2022,9 +2469,33 @@ func (v *ClientSessionCapabilities) UnmarshalJSON(data []byte) error {
 		}
 	}
 	{
+		raw, ok := object["cursors"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Cursors, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
 		raw, ok := object["notices"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.Notices, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["promptSuggestions"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.PromptSuggestions, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["tokenUsage"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.TokenUsage, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -2441,16 +2912,13 @@ func (v *Content) UnmarshalJSON(data []byte) error {
 
 // Content blocks represent displayable information in the Agent Client Protocol.
 //
-// They provide a structured way to handle various types of user-facing content—whether
-// it's text from language models, images for analysis, or embedded resources for context.
-//
 // Content blocks appear in:
 // - User prompts sent via 'session/prompt'
 // - Language model output streamed through 'session/update' notifications
 // - Progress updates and results from tool calls
 //
-// This structure is compatible with the Model Context Protocol (MCP), enabling
-// agents to seamlessly forward content from MCP tool outputs without transformation.
+// This structure is compatible with the Model Context Protocol (MCP), so agents can
+// forward content from MCP tool outputs without transformation.
 //
 // See protocol docs: [Content](https://agentclientprotocol.com/protocol/v1/draft/content)
 // Text content. May be plain text or formatted with Markdown.
@@ -3780,7 +4248,7 @@ func (v *CreateElicitationUrlRequest) Validate() error {
 // extensions. Unknown values that do not begin with '_' are reserved for
 // future ACP variants.
 //
-// Clients that do not understand this mode should preserve the raw payload
+// Clients that do not understand this mode SHOULD preserve the raw payload
 // when storing, replaying, proxying, or forwarding elicitation requests.
 // They MUST NOT render it as a known elicitation mode.
 type CreateElicitationOtherSession struct {
@@ -3913,7 +4381,7 @@ func (v *CreateElicitationOtherSession) Validate() error {
 // extensions. Unknown values that do not begin with '_' are reserved for
 // future ACP variants.
 //
-// Clients that do not understand this mode should preserve the raw payload
+// Clients that do not understand this mode SHOULD preserve the raw payload
 // when storing, replaying, proxying, or forwarding elicitation requests.
 // They MUST NOT render it as a known elicitation mode.
 type CreateElicitationOtherRequest struct {
@@ -4041,7 +4509,7 @@ type CreateElicitationRequest struct {
 	// extensions. Unknown values that do not begin with '_' are reserved for
 	// future ACP variants.
 	//
-	// Clients that do not understand this mode should preserve the raw payload
+	// Clients that do not understand this mode SHOULD preserve the raw payload
 	// when storing, replaying, proxying, or forwarding elicitation requests.
 	// They MUST NOT render it as a known elicitation mode.
 	OtherSession *CreateElicitationOtherSession `json:"-"`
@@ -4051,7 +4519,7 @@ type CreateElicitationRequest struct {
 	// extensions. Unknown values that do not begin with '_' are reserved for
 	// future ACP variants.
 	//
-	// Clients that do not understand this mode should preserve the raw payload
+	// Clients that do not understand this mode SHOULD preserve the raw payload
 	// when storing, replaying, proxying, or forwarding elicitation requests.
 	// They MUST NOT render it as a known elicitation mode.
 	OtherRequest    *CreateElicitationOtherRequest `json:"-"`
@@ -4621,7 +5089,7 @@ func (v *CreateElicitationCancel) Validate() error {
 // extensions. Unknown values that do not begin with '_' are reserved for
 // future ACP variants.
 //
-// Agents that do not understand this action should preserve the raw
+// Agents that do not understand this action SHOULD preserve the raw
 // payload when storing, replaying, proxying, or forwarding elicitation
 // responses. They MUST NOT treat it as a known elicitation action.
 type CreateElicitationOther struct {
@@ -4721,7 +5189,7 @@ type CreateElicitationResponse struct {
 	// extensions. Unknown values that do not begin with '_' are reserved for
 	// future ACP variants.
 	//
-	// Agents that do not understand this action should preserve the raw
+	// Agents that do not understand this action SHOULD preserve the raw
 	// payload when storing, replaying, proxying, or forwarding elicitation
 	// responses. They MUST NOT treat it as a known elicitation action.
 	Other           *CreateElicitationOther `json:"-"`
@@ -5080,6 +5548,153 @@ func (v *CreateTerminalResponse) Validate() error {
 	return nil
 }
 
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// The running total of tokens for a session and its subagents.
+//
+// It has the same token count fields as 'Usage'. The optional 'models' list splits
+// the total by model.
+//
+// The total covers the model calls that the Agent knows of for the session and its
+// subagents, counted from a point the Agent chooses. Agents MUST NOT include sessions
+// other than this session and its subagents. A value lower than the previous one
+// means the Agent reset its total.
+//
+// Each value replaces the previous one as a whole. Clients MUST NOT add up successive
+// values, add 'token_usage' values to them, or add a child session's value to an
+// ancestor's, which already includes it.
+//
+// See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
+type CumulativeUsage struct {
+	// The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Input tokens read from the prompt cache. Part of 'inputTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
+	CachedReadTokens *int `json:"cachedReadTokens,omitempty"`
+	// Input tokens written to the prompt cache. Part of 'inputTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
+	CachedWriteTokens *int `json:"cachedWriteTokens,omitempty"`
+	// All input tokens, including cached input. Part of 'totalTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
+	// Agents SHOULD send it when they know it.
+	InputTokens *int `json:"inputTokens,omitempty"`
+	// The total, split by model.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting the
+	// split. Each model has one entry, and Agents MUST NOT count the same tokens in more
+	// than one entry. The entries add up to the total, or to less when the Agent does not
+	// know which model used some of the tokens.
+	Models []ModelUsage `json:"models,omitempty"`
+	// All generated tokens, including reasoning. Part of 'totalTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
+	// Agents SHOULD send it when they know it.
+	OutputTokens *int `json:"outputTokens,omitempty"`
+	// Output tokens spent on thoughts or reasoning. Part of 'outputTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
+	ThoughtTokens *int `json:"thoughtTokens,omitempty"`
+	// All tokens processed: input plus output.
+	//
+	// Required and non-null. An Agent that sends both 'inputTokens' and 'outputTokens'
+	// MUST send a 'totalTokens' equal to their sum.
+	TotalTokens int `json:"totalTokens"`
+}
+
+func (v *CumulativeUsage) UnmarshalJSON(data []byte) error {
+	type Alias CumulativeUsage
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CumulativeUsage(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CumulativeUsage
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["cachedReadTokens"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CachedReadTokens, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["cachedWriteTokens"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CachedWriteTokens, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["inputTokens"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.InputTokens, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["models"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Models, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["outputTokens"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.OutputTokens, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["thoughtTokens"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ThoughtTokens, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["totalTokens"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.TotalTokens, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
 // The current mode of the session has changed
 //
 // See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/draft/session-modes)
@@ -5123,6 +5738,1276 @@ func (v *CurrentModeUpdate) UnmarshalJSON(data []byte) error {
 		raw, ok := object["currentModeId"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.CurrentModeId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Where a session cursor is, relative to an entity the Client holds.
+//
+// The anchor names the entity by its type and ID, and 'position' says on which
+// side of that entity the cursor is. A known 'type' with a malformed payload is
+// an error. It does not fall back to the unknown-type variant.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+// The cursor is next to a user message.
+type CursorAnchorUserMessage struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+func (v *CursorAnchorUserMessage) UnmarshalJSON(data []byte) error {
+	type Alias CursorAnchorUserMessage
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorAnchorUserMessage(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorAnchorUserMessage
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["messageId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.MessageId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *CursorAnchorUserMessage) Validate() error {
+	if v.MessageId == "" {
+		return fmt.Errorf("messageId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
+// The cursor is next to an agent message.
+type CursorAnchorAgentMessage struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+func (v *CursorAnchorAgentMessage) UnmarshalJSON(data []byte) error {
+	type Alias CursorAnchorAgentMessage
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorAnchorAgentMessage(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorAnchorAgentMessage
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["messageId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.MessageId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *CursorAnchorAgentMessage) Validate() error {
+	if v.MessageId == "" {
+		return fmt.Errorf("messageId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
+// The cursor is next to an agent thought.
+type CursorAnchorAgentThought struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+func (v *CursorAnchorAgentThought) UnmarshalJSON(data []byte) error {
+	type Alias CursorAnchorAgentThought
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorAnchorAgentThought(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorAnchorAgentThought
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["messageId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.MessageId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *CursorAnchorAgentThought) Validate() error {
+	if v.MessageId == "" {
+		return fmt.Errorf("messageId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
+// The cursor is next to a session-directed message.
+type CursorAnchorSessionMessage struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+func (v *CursorAnchorSessionMessage) UnmarshalJSON(data []byte) error {
+	type Alias CursorAnchorSessionMessage
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorAnchorSessionMessage(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorAnchorSessionMessage
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["messageId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.MessageId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *CursorAnchorSessionMessage) Validate() error {
+	if v.MessageId == "" {
+		return fmt.Errorf("messageId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
+// The cursor is next to a tool call.
+type CursorAnchorToolCall struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// On which side of the tool call the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	// The ID of the anchored tool call.
+	ToolCallId ToolCallId `json:"toolCallId"`
+	Type       string     `json:"type"`
+}
+
+func (v *CursorAnchorToolCall) UnmarshalJSON(data []byte) error {
+	type Alias CursorAnchorToolCall
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorAnchorToolCall(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorAnchorToolCall
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["toolCallId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ToolCallId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *CursorAnchorToolCall) Validate() error {
+	if v.ToolCallId == "" {
+		return fmt.Errorf("toolCallId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
+// The cursor is next to a compaction.
+type CursorAnchorCompaction struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored compaction.
+	CompactionId CompactionId `json:"compactionId"`
+	// On which side of the compaction the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+func (v *CursorAnchorCompaction) UnmarshalJSON(data []byte) error {
+	type Alias CursorAnchorCompaction
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorAnchorCompaction(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorAnchorCompaction
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["compactionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CompactionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *CursorAnchorCompaction) Validate() error {
+	if v.CompactionId == "" {
+		return fmt.Errorf("compactionId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
+// Custom or future anchor type.
+//
+// Values beginning with '_' are reserved for implementation-specific
+// extensions. Unknown values that do not begin with '_' are reserved for
+// future ACP variants.
+//
+// A Client that does not recognize the type cannot place the cursor and
+// MUST NOT guess a place for it.
+type CursorAnchorOther struct {
+	// Custom or future anchor type.
+	//
+	// Values beginning with '_' are reserved for implementation-specific
+	// extensions. Unknown values that do not begin with '_' are reserved for
+	// future ACP variants.
+	Type string `json:"type"`
+	// Extra preserves unevaluated extension properties for round-trip forwarding.
+	Extra map[string]json.RawMessage `json:"-"`
+}
+
+func (v CursorAnchorOther) MarshalJSON() ([]byte, error) {
+	type Alias CursorAnchorOther
+	base, err := json.Marshal(Alias(v))
+	if err != nil {
+		return nil, err
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(base, &object); err != nil {
+		return nil, err
+	}
+	for key, value := range v.Extra {
+		if _, exists := object[key]; !exists {
+			object[key] = value
+		}
+	}
+	return json.Marshal(object)
+}
+
+func (v *CursorAnchorOther) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorAnchorOther
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	delete(object, "type")
+	decoded.Extra = object
+	*v = decoded
+	return nil
+}
+
+func (v *CursorAnchorOther) Validate() error {
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	switch v.Type {
+	case "agent_message":
+		return fmt.Errorf("type %q is reserved", v.Type)
+	case "agent_thought":
+		return fmt.Errorf("type %q is reserved", v.Type)
+	case "compaction":
+		return fmt.Errorf("type %q is reserved", v.Type)
+	case "session_message":
+		return fmt.Errorf("type %q is reserved", v.Type)
+	case "tool_call":
+		return fmt.Errorf("type %q is reserved", v.Type)
+	case "user_message":
+		return fmt.Errorf("type %q is reserved", v.Type)
+	}
+	return nil
+}
+
+type CursorAnchor struct {
+	// The cursor is next to a user message.
+	UserMessage *CursorAnchorUserMessage `json:"-"`
+	// The cursor is next to an agent message.
+	AgentMessage *CursorAnchorAgentMessage `json:"-"`
+	// The cursor is next to an agent thought.
+	AgentThought *CursorAnchorAgentThought `json:"-"`
+	// The cursor is next to a session-directed message.
+	SessionMessage *CursorAnchorSessionMessage `json:"-"`
+	// The cursor is next to a tool call.
+	ToolCall *CursorAnchorToolCall `json:"-"`
+	// The cursor is next to a compaction.
+	Compaction *CursorAnchorCompaction `json:"-"`
+	// Custom or future anchor type.
+	//
+	// Values beginning with '_' are reserved for implementation-specific
+	// extensions. Unknown values that do not begin with '_' are reserved for
+	// future ACP variants.
+	//
+	// A Client that does not recognize the type cannot place the cursor and
+	// MUST NOT guess a place for it.
+	Other           *CursorAnchorOther `json:"-"`
+	validationError string             `json:"-"`
+}
+
+func (u *CursorAnchor) UnmarshalJSON(b []byte) error {
+	*u = CursorAnchor{}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err == nil {
+		{
+			var disc string
+			if v, ok := m["type"]; ok {
+				json.Unmarshal(v, &disc)
+			}
+			switch disc {
+			case "agent_message":
+				var v CursorAnchorAgentMessage
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.AgentMessage = &v
+				return nil
+			case "agent_thought":
+				var v CursorAnchorAgentThought
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.AgentThought = &v
+				return nil
+			case "compaction":
+				var v CursorAnchorCompaction
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.Compaction = &v
+				return nil
+			case "session_message":
+				var v CursorAnchorSessionMessage
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.SessionMessage = &v
+				return nil
+			case "tool_call":
+				var v CursorAnchorToolCall
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.ToolCall = &v
+				return nil
+			case "user_message":
+				var v CursorAnchorUserMessage
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.UserMessage = &v
+				return nil
+			}
+		}
+		{
+			var matchedVariant int = -1
+			var matchCount int
+			{
+				var match bool = true
+				if _, ok := m["type"]; !ok {
+					match = false
+				}
+				if match {
+					matchCount++
+					matchedVariant = 0
+				}
+			}
+			if matchCount > 1 {
+				u.validationError = "CursorAnchor matches multiple union variants"
+				return nil
+			}
+			switch matchedVariant {
+			case 0:
+				var v CursorAnchorOther
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.Other = &v
+				return nil
+			}
+			u.validationError = "CursorAnchor does not match a union variant"
+			return nil
+		}
+	} else {
+		if _, ok := err.(*json.UnmarshalTypeError); !ok {
+			return err
+		}
+	}
+	var arr []map[string]json.RawMessage
+	if json.Unmarshal(b, &arr) == nil {
+	}
+	{
+		var v CursorAnchorUserMessage
+		if json.Unmarshal(b, &v) == nil {
+			u.UserMessage = &v
+			return nil
+		}
+	}
+	{
+		var v CursorAnchorAgentMessage
+		if json.Unmarshal(b, &v) == nil {
+			u.AgentMessage = &v
+			return nil
+		}
+	}
+	{
+		var v CursorAnchorAgentThought
+		if json.Unmarshal(b, &v) == nil {
+			u.AgentThought = &v
+			return nil
+		}
+	}
+	{
+		var v CursorAnchorSessionMessage
+		if json.Unmarshal(b, &v) == nil {
+			u.SessionMessage = &v
+			return nil
+		}
+	}
+	{
+		var v CursorAnchorToolCall
+		if json.Unmarshal(b, &v) == nil {
+			u.ToolCall = &v
+			return nil
+		}
+	}
+	{
+		var v CursorAnchorCompaction
+		if json.Unmarshal(b, &v) == nil {
+			u.Compaction = &v
+			return nil
+		}
+	}
+	{
+		var v CursorAnchorOther
+		if json.Unmarshal(b, &v) == nil {
+			u.Other = &v
+			return nil
+		}
+	}
+	return errors.New("no matching variant for union")
+}
+func (u CursorAnchor) MarshalJSON() ([]byte, error) {
+	if u.UserMessage != nil {
+		_b, _e := json.Marshal(*u.UserMessage)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "user_message"
+		return json.Marshal(m)
+	}
+	if u.AgentMessage != nil {
+		_b, _e := json.Marshal(*u.AgentMessage)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "agent_message"
+		return json.Marshal(m)
+	}
+	if u.AgentThought != nil {
+		_b, _e := json.Marshal(*u.AgentThought)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "agent_thought"
+		return json.Marshal(m)
+	}
+	if u.SessionMessage != nil {
+		_b, _e := json.Marshal(*u.SessionMessage)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "session_message"
+		return json.Marshal(m)
+	}
+	if u.ToolCall != nil {
+		_b, _e := json.Marshal(*u.ToolCall)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "tool_call"
+		return json.Marshal(m)
+	}
+	if u.Compaction != nil {
+		_b, _e := json.Marshal(*u.Compaction)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "compaction"
+		return json.Marshal(m)
+	}
+	if u.Other != nil {
+		_b, _e := json.Marshal(*u.Other)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		return json.Marshal(m)
+	}
+	return []byte{}, nil
+}
+
+func (u *CursorAnchor) Validate() error {
+	if u.validationError != "" {
+		return errors.New(u.validationError)
+	}
+	var count int
+	if u.UserMessage != nil {
+		count++
+	}
+	if u.AgentMessage != nil {
+		count++
+	}
+	if u.AgentThought != nil {
+		count++
+	}
+	if u.SessionMessage != nil {
+		count++
+	}
+	if u.ToolCall != nil {
+		count++
+	}
+	if u.Compaction != nil {
+		count++
+	}
+	if u.Other != nil {
+		count++
+	}
+	if count != 1 {
+		return errors.New("CursorAnchor must have exactly one variant set")
+	}
+	if u.UserMessage != nil {
+		return u.UserMessage.Validate()
+	}
+	if u.AgentMessage != nil {
+		return u.AgentMessage.Validate()
+	}
+	if u.AgentThought != nil {
+		return u.AgentThought.Validate()
+	}
+	if u.SessionMessage != nil {
+		return u.SessionMessage.Validate()
+	}
+	if u.ToolCall != nil {
+		return u.ToolCall.Validate()
+	}
+	if u.Compaction != nil {
+		return u.Compaction.Validate()
+	}
+	if u.Other != nil {
+		return u.Other.Validate()
+	}
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// On which side of the anchored entity a session cursor is.
+type CursorAnchorPosition string
+
+const (
+	CursorAnchorPositionBefore CursorAnchorPosition = "before"
+	CursorAnchorPositionAfter  CursorAnchorPosition = "after"
+)
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// The methods that currently accept a session cursor.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type CursorCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Permits the Client to fork the session at this cursor with 'session/fork'.
+	//
+	// Omitted and 'null' are equivalent and mean unsupported. An object (including '{}')
+	// means supported.
+	Fork *CursorForkCapabilities `json:"fork,omitempty"`
+}
+
+func (v *CursorCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias CursorCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["fork"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Fork, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor anchor to a compaction.
+type CursorCompactionAnchor struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored compaction.
+	CompactionId CompactionId `json:"compactionId"`
+	// On which side of the compaction the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+}
+
+func (v *CursorCompactionAnchor) UnmarshalJSON(data []byte) error {
+	type Alias CursorCompactionAnchor
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorCompactionAnchor(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorCompactionAnchor
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["compactionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CompactionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Capability to fork the session at a cursor with 'session/fork'.
+//
+// Supplying '{}' advertises support. An omitted or 'null' 'fork' does not.
+type CursorForkCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *CursorForkCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias CursorForkCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorForkCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorForkCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Unique identifier for a session cursor within a session.
+//
+// The Agent generates it, and it is never reused for another position in the
+// session. Clients MUST NOT parse, change, or construct it.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type CursorId string
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor anchor to a message. The anchor's 'type' names the kind of message.
+type CursorMessageAnchor struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+}
+
+func (v *CursorMessageAnchor) UnmarshalJSON(data []byte) error {
+	type Alias CursorMessageAnchor
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorMessageAnchor(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorMessageAnchor
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["messageId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.MessageId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor anchor to a tool call.
+type CursorToolCallAnchor struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// On which side of the tool call the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	// The ID of the anchored tool call.
+	ToolCallId ToolCallId `json:"toolCallId"`
+}
+
+func (v *CursorToolCallAnchor) UnmarshalJSON(data []byte) error {
+	type Alias CursorToolCallAnchor
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorToolCallAnchor(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorToolCallAnchor
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["position"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Position, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["toolCallId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ToolCallId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor upsert. A cursor names one position in the session's timeline.
+//
+// The first update for a 'cursorId' MUST include 'anchor'. The anchor is fixed
+// after that, and later updates change only 'capabilities'.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.cursors' Client capability.
+//
+// 'capabilities' and '_meta' have patch semantics: omission leaves the stored
+// value unchanged, 'null' clears it, and a concrete value replaces it.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type CursorUpdate struct {
+	// Extensible metadata patch for this cursor.
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Where the cursor is, relative to an entity the Client holds.
+	//
+	// Required on the first update for a cursor. The Agent MUST NOT change it afterwards.
+	// A later update can omit it or repeat the same anchor. Omitted and 'null' are
+	// equivalent and leave the stored anchor unchanged.
+	Anchor *CursorAnchor `json:"anchor,omitempty"`
+	// The methods that currently accept this cursor.
+	//
+	// Omission leaves the capabilities unchanged, 'null' clears them, and an object replaces
+	// the whole previous value. A new cursor starts with none.
+	Capabilities *CursorCapabilities `json:"capabilities,omitempty"`
+	// The Agent-owned ID of this cursor, unique within the session.
+	CursorId CursorId `json:"cursorId"`
+}
+
+func (v *CursorUpdate) UnmarshalJSON(data []byte) error {
+	type Alias CursorUpdate
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = CursorUpdate(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded CursorUpdate
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["anchor"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Anchor, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["capabilities"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Capabilities, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["cursorId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CursorId, false, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -6436,7 +8321,7 @@ func (v *ElicitationPropertySchemaArray) Validate() error {
 // extensions. Unknown values that do not begin with '_' are reserved for
 // future ACP variants.
 //
-// Clients that do not understand this property schema type should preserve
+// Clients that do not understand this property schema type SHOULD preserve
 // the raw schema when storing, replaying, proxying, or forwarding
 // elicitation requests. They MUST NOT render it as a known input control.
 type ElicitationPropertySchemaOther struct {
@@ -6527,7 +8412,7 @@ type ElicitationPropertySchema struct {
 	// extensions. Unknown values that do not begin with '_' are reserved for
 	// future ACP variants.
 	//
-	// Clients that do not understand this property schema type should preserve
+	// Clients that do not understand this property schema type SHOULD preserve
 	// the raw schema when storing, replaying, proxying, or forwarding
 	// elicitation requests. They MUST NOT render it as a known input control.
 	Other           *ElicitationPropertySchemaOther `json:"-"`
@@ -6808,7 +8693,7 @@ type ElicitationSchema struct {
 	//
 	// Optional. Omitted and 'null' are equivalent and mean no schema description is provided.
 	Description *string `json:"description,omitempty"`
-	// Property definitions (must be primitive types).
+	// Property definitions (MUST be primitive types).
 	//
 	// Defaults to {} if unset.
 	Properties map[string]any `json:"properties"`
@@ -7588,13 +9473,13 @@ func (v *EnvVariable) UnmarshalJSON(data []byte) error {
 // See protocol docs: [JSON-RPC Error Object](https://www.jsonrpc.org/specification#error_object)
 type Error struct {
 	// A number indicating the error type that occurred.
-	// This must be an integer as defined in the JSON-RPC specification.
+	// This MUST be an integer as defined in the JSON-RPC specification.
 	Code ErrorCode `json:"code"`
 	// Optional primitive or structured value that contains additional information about the error.
 	// This may include debugging information or context-specific details.
 	Data any `json:"data,omitempty"`
 	// A string providing a short description of the error.
-	// The message should be limited to a concise single sentence.
+	// The message SHOULD be limited to a concise single sentence.
 	Message string `json:"message"`
 }
 
@@ -7674,6 +9559,21 @@ type ErrorCodeAuthenticationRequired int
 // **Resource not found**: A given resource, such as a session or file, was not found.
 type ErrorCodeResourceNotFound int
 
+// **Quota exceeded**: A quota limit was reached. Its 'data' can carry 'poolId', 'meterId', and 'resetsAt'.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+type ErrorCodeQuotaExceeded int
+
+// **Overloaded**: The receiver cannot handle the request now because it, or a service it depends on,
+// is at capacity. A later attempt can succeed.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+type ErrorCodeOverloaded int
+
 // Other undefined error code.
 type ErrorCodeOther int
 
@@ -7696,6 +9596,19 @@ type ErrorCode struct {
 	AuthenticationRequired *ErrorCodeAuthenticationRequired `json:"-"`
 	// **Resource not found**: A given resource, such as a session or file, was not found.
 	ResourceNotFound *ErrorCodeResourceNotFound `json:"-"`
+	// **Quota exceeded**: A quota limit was reached. Its 'data' can carry 'poolId', 'meterId', and 'resetsAt'.
+	//
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	QuotaExceeded *ErrorCodeQuotaExceeded `json:"-"`
+	// **Overloaded**: The receiver cannot handle the request now because it, or a service it depends on,
+	// is at capacity. A later attempt can succeed.
+	//
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	Overloaded *ErrorCodeOverloaded `json:"-"`
 	// Other undefined error code.
 	Other           *ErrorCodeOther `json:"-"`
 	validationError string          `json:"-"`
@@ -7766,6 +9679,20 @@ func (u *ErrorCode) UnmarshalJSON(b []byte) error {
 		var v ErrorCodeResourceNotFound
 		if json.Unmarshal(b, &v) == nil {
 			u.ResourceNotFound = &v
+			return nil
+		}
+	}
+	{
+		var v ErrorCodeQuotaExceeded
+		if json.Unmarshal(b, &v) == nil {
+			u.QuotaExceeded = &v
+			return nil
+		}
+	}
+	{
+		var v ErrorCodeOverloaded
+		if json.Unmarshal(b, &v) == nil {
+			u.Overloaded = &v
 			return nil
 		}
 	}
@@ -7875,6 +9802,30 @@ func (u ErrorCode) MarshalJSON() ([]byte, error) {
 		}
 		return json.Marshal(m)
 	}
+	if u.QuotaExceeded != nil {
+		_b, _e := json.Marshal(*u.QuotaExceeded)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		return _b, nil
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		return json.Marshal(m)
+	}
+	if u.Overloaded != nil {
+		_b, _e := json.Marshal(*u.Overloaded)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		return _b, nil
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		return json.Marshal(m)
+	}
 	if u.Other != nil {
 		_b, _e := json.Marshal(*u.Other)
 		if _e != nil {
@@ -7919,6 +9870,12 @@ func (u *ErrorCode) Validate() error {
 	if u.ResourceNotFound != nil {
 		count++
 	}
+	if u.QuotaExceeded != nil {
+		count++
+	}
+	if u.Overloaded != nil {
+		count++
+	}
 	if u.Other != nil {
 		count++
 	}
@@ -7928,10 +9885,6 @@ func (u *ErrorCode) Validate() error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Details of a failure that ended a child's foreground work.
 type ErrorStopReason struct {
 	// The failure, as a JSON-RPC error object.
@@ -7996,7 +9949,7 @@ type ExtResponse any
 
 // File system capabilities that a client may support.
 //
-// See protocol docs: [FileSystem](https://agentclientprotocol.com/protocol/v1/draft/initialization#filesystem)
+// See protocol docs: [FileSystem](https://agentclientprotocol.com/protocol/v1/draft/initialization#file-system)
 type FileSystemCapabilities struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -8125,13 +10078,13 @@ func (v *HttpHeader) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// The child is ready to process another prompt.
+// Foreground work is not in progress. The parent can give the child more work.
 //
-// An omitted, 'null', or malformed 'stopReason' means not reported.
+// An omitted or 'null' 'stopReason' means not reported.
 type IdleStateUpdate struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The failure, as a JSON-RPC error object.
 	//
@@ -8140,13 +10093,11 @@ type IdleStateUpdate struct {
 	Error *Error `json:"error,omitempty"`
 	// Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own.
 	//
-	// Optional. Omitted or 'null' both mean the agent is not reporting a stop reason; a malformed value is treated the same way.
+	// Optional. Omitted or 'null' both mean the agent is not reporting a stop reason.
 	//
-	// See protocol docs: [Current work state](https://agentclientprotocol.com/rfds/subagents#current-work-state)
+	// See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/draft/subagents#work-state)
 	StopReason *string `json:"stopReason,omitempty"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
+	// kandev: Usage preserves the pre-1.39 prompt and idle usage payload still emitted by legacy agents.
 	Usage *Usage                     `json:"usage,omitempty"`
 	Extra map[string]json.RawMessage `json:"-"`
 }
@@ -8202,18 +10153,15 @@ func (v *IdleStateUpdate) UnmarshalJSON(data []byte) error {
 			}
 		}
 	}
-	{
-		raw, ok := object["usage"]
-		if ok {
-			if err := decodeJSONField(raw, &decoded.Usage, true, []byte("")); err != nil {
-				return err
-			}
+	if raw, ok := object["usage"]; ok {
+		if err := json.Unmarshal(raw, &decoded.Usage); err != nil {
+			return err
 		}
+		delete(object, "usage")
 	}
 	delete(object, "_meta")
 	delete(object, "error")
 	delete(object, "stopReason")
-	delete(object, "usage")
 	decoded.Extra = object
 	*v = decoded
 	return nil
@@ -8309,12 +10257,12 @@ type Implementation struct {
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Intended for programmatic or logical use, but can be used as a display
-	// name fallback if title isn’t present.
+	// name fallback if title isn't present.
 	Name string `json:"name"`
-	// Intended for UI and end-user contexts — optimized to be human-readable
+	// Intended for UI and end-user contexts and optimized to be human-readable
 	// and easily understood.
 	//
-	// If not provided, the name should be used for display.
+	// If not provided, the name SHOULD be used for display.
 	Title *string `json:"title,omitempty"`
 	// Version of the implementation. Can be displayed to the user or used
 	// for debugging or metrics purposes. (e.g. "1.0.0").
@@ -8371,6 +10319,308 @@ func (v *Implementation) UnmarshalJSON(data []byte) error {
 		}
 	}
 	*v = decoded
+	return nil
+}
+
+// An initial value for a config option, sent in 'configOptions' on a session setup request.
+//
+// An entry has the parameters of 'session/set_config_option' without 'sessionId'. The Agent
+// MUST ignore an entry with an unknown 'configId', a 'type' that does not match the option,
+// or a value that is not allowed. Unlike 'session/set_config_option', it does not reject the
+// request.
+//
+// Clients MUST NOT send 'type: "boolean"' entries unless they advertised
+// 'clientCapabilities.session.configOptions.boolean'.
+//
+// See protocol docs: [Initial values](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#initial-values)
+// A boolean value ('type: "boolean"').
+type InitialSessionConfigOptionBoolean struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the configuration option to set.
+	ConfigId SessionConfigId `json:"configId"`
+	Type     string          `json:"type"`
+	// The boolean value.
+	Value bool `json:"value"`
+}
+
+func (v *InitialSessionConfigOptionBoolean) UnmarshalJSON(data []byte) error {
+	type Alias InitialSessionConfigOptionBoolean
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = InitialSessionConfigOptionBoolean(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded InitialSessionConfigOptionBoolean
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ConfigId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["value"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Value, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *InitialSessionConfigOptionBoolean) Validate() error {
+	if v.ConfigId == "" {
+		return fmt.Errorf("configId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
+// A 'SessionConfigValueId' string value.
+//
+// This is the default when 'type' is absent on the wire. Unknown 'type'
+// values with string payloads also gracefully deserialize into this
+// variant.
+type InitialSessionConfigOptionValueId struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the configuration option to set.
+	ConfigId SessionConfigId `json:"configId"`
+	// The value ID.
+	Value SessionConfigValueId `json:"value"`
+}
+
+func (v *InitialSessionConfigOptionValueId) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	{
+		if raw, ok := object["type"]; ok {
+			var disc string
+			if json.Unmarshal(raw, &disc) == nil {
+				switch disc {
+				case "boolean":
+					return fmt.Errorf("type %q is reserved", disc)
+				}
+			}
+		}
+	}
+	var decoded InitialSessionConfigOptionValueId
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ConfigId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["value"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Value, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *InitialSessionConfigOptionValueId) Validate() error {
+	if v.ConfigId == "" {
+		return fmt.Errorf("configId is required")
+	}
+	if v.Value == "" {
+		return fmt.Errorf("value is required")
+	}
+	return nil
+}
+
+type InitialSessionConfigOption struct {
+	// A boolean value ('type: "boolean"').
+	Boolean *InitialSessionConfigOptionBoolean `json:"-"`
+	// A 'SessionConfigValueId' string value.
+	//
+	// This is the default when 'type' is absent on the wire. Unknown 'type'
+	// values with string payloads also gracefully deserialize into this
+	// variant.
+	ValueId         *InitialSessionConfigOptionValueId `json:"-"`
+	validationError string                             `json:"-"`
+}
+
+func (u *InitialSessionConfigOption) UnmarshalJSON(b []byte) error {
+	*u = InitialSessionConfigOption{}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err == nil {
+		{
+			var disc string
+			if v, ok := m["type"]; ok {
+				json.Unmarshal(v, &disc)
+			}
+			switch disc {
+			case "boolean":
+				var v InitialSessionConfigOptionBoolean
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.Boolean = &v
+				return nil
+			}
+		}
+		{
+			var matchedVariant int = -1
+			var matchCount int
+			{
+				var match bool = true
+				if _, ok := m["configId"]; !ok {
+					match = false
+				}
+				if _, ok := m["value"]; !ok {
+					match = false
+				}
+				if match {
+					matchCount++
+					matchedVariant = 0
+				}
+			}
+			if matchCount > 1 {
+				u.validationError = "InitialSessionConfigOption matches multiple union variants"
+				return nil
+			}
+			switch matchedVariant {
+			case 0:
+				var v InitialSessionConfigOptionValueId
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.ValueId = &v
+				return nil
+			}
+			u.validationError = "InitialSessionConfigOption does not match a union variant"
+			return nil
+		}
+	} else {
+		if _, ok := err.(*json.UnmarshalTypeError); !ok {
+			return err
+		}
+	}
+	var arr []map[string]json.RawMessage
+	if json.Unmarshal(b, &arr) == nil {
+	}
+	{
+		var v InitialSessionConfigOptionBoolean
+		if json.Unmarshal(b, &v) == nil {
+			u.Boolean = &v
+			return nil
+		}
+	}
+	{
+		var v InitialSessionConfigOptionValueId
+		if json.Unmarshal(b, &v) == nil {
+			u.ValueId = &v
+			return nil
+		}
+	}
+	return errors.New("no matching variant for union")
+}
+func (u InitialSessionConfigOption) MarshalJSON() ([]byte, error) {
+	if u.Boolean != nil {
+		_b, _e := json.Marshal(*u.Boolean)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "boolean"
+		return json.Marshal(m)
+	}
+	if u.ValueId != nil {
+		_b, _e := json.Marshal(*u.ValueId)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		return json.Marshal(m)
+	}
+	return []byte{}, nil
+}
+
+func (u *InitialSessionConfigOption) Validate() error {
+	if u.validationError != "" {
+		return errors.New(u.validationError)
+	}
+	var count int
+	if u.Boolean != nil {
+		count++
+	}
+	if u.ValueId != nil {
+		count++
+	}
+	if count != 1 {
+		return errors.New("InitialSessionConfigOption must have exactly one variant set")
+	}
+	if u.Boolean != nil {
+		return u.Boolean.Validate()
+	}
+	if u.ValueId != nil {
+		return u.ValueId.Validate()
+	}
 	return nil
 }
 
@@ -8485,7 +10735,7 @@ type InitializeResponse struct {
 	// The protocol version the client specified if supported by the agent,
 	// or the latest protocol version supported by the agent.
 	//
-	// The client should disconnect, if it doesn't support this version.
+	// The client SHOULD disconnect, if it doesn't support this version.
 	ProtocolVersion ProtocolVersion `json:"protocolVersion"`
 }
 
@@ -8782,6 +11032,16 @@ type ListSessionsRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Filter sessions by archive state.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean 'exclude'. Only send this when
+	// the Agent advertises the 'sessionCapabilities.archive' capability. The filter combines with 'cwd' and
+	// applies before pagination. Clients keep the same value when following 'nextCursor'.
+	Archived *SessionArchiveFilter `json:"archived,omitempty"`
 	// Opaque cursor token from a previous response's nextCursor field for cursor-based pagination
 	Cursor *string `json:"cursor,omitempty"`
 	// Filter sessions by working directory. Must be an absolute path.
@@ -8809,6 +11069,14 @@ func (v *ListSessionsRequest) UnmarshalJSON(data []byte) error {
 		raw, ok := object["_meta"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["archived"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Archived, false, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -8909,26 +11177,39 @@ type LoadSessionRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the loaded
-	// session. It may differ from any previously used or reported list as long as
+	// session. It MAY differ from any previously used or reported list as long as
 	// the request 'cwd' matches the session's 'cwd'.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
+	// Initial values for the loaded session's configuration options.
+	//
+	// Clients MUST NOT send 'configOptions' unless the Agent advertises
+	// 'sessionCapabilities.options'. When they include the field, they MUST send an
+	// array. Omit it or send '[]' to use the session's restored values.
+	//
+	// The Agent applies the entries in order, as if the Client had called
+	// 'session/set_config_option' once per entry after setup.
+	//
+	// The Agent MUST reject the request with '-32602' (Invalid params) if an entry does not
+	// match the schema or two entries have the same 'configId'. It MUST ignore an entry if
+	// the 'configId' is unknown, the 'type' does not match the option, or the option does
+	// not accept the value at that point.
+	//
+	// The Agent MUST return the values the session actually has in 'configOptions' in the
+	// response. It SHOULD NOT send 'config_option_update' notifications for these entries.
+	ConfigOptions []InitialSessionConfigOption `json:"configOptions,omitempty"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
 	// List of MCP servers to connect to for this session.
 	McpServers []McpServer `json:"mcpServers"`
 	// The ID of the session to load.
 	SessionId SessionId `json:"sessionId"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// System-level instructions for the loaded session.
 	//
-	// Optional. Omitted and 'null' are equivalent; the Agent may then keep a
+	// Optional. Omitted and 'null' are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the session or use its default instructions.
 	// Clients MUST only send this when the Agent advertises
 	// 'sessionCapabilities.systemPrompt', and SHOULD send the same value they used
@@ -8961,6 +11242,18 @@ func (v *LoadSessionRequest) UnmarshalJSON(data []byte) error {
 		}
 		if ok {
 			if err := decodeJSONField(raw, &decoded.AdditionalDirectories, false, []byte("[]")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configOptions"]
+		if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			raw = []byte("[]")
+			ok = true
+		}
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ConfigOptions, false, []byte("[]")); err != nil {
 				return err
 			}
 		}
@@ -9307,7 +11600,7 @@ func (v *McpCapabilities) UnmarshalJSON(data []byte) error {
 // See protocol docs: [MCP Servers](https://agentclientprotocol.com/protocol/v1/draft/session-setup#mcp-servers)
 // HTTP transport configuration
 //
-// Only available when the Agent capabilities indicate 'mcp_capabilities.http' is 'true'.
+// Only available when the Agent capabilities indicate 'mcpCapabilities.http' is 'true'.
 type McpServerHttpInline struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -9399,7 +11692,7 @@ func (v *McpServerHttpInline) Validate() error {
 
 // SSE transport configuration
 //
-// Only available when the Agent capabilities indicate 'mcp_capabilities.sse' is 'true'.
+// Only available when the Agent capabilities indicate 'mcpCapabilities.sse' is 'true'.
 type McpServerSseInline struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -9495,7 +11788,7 @@ func (v *McpServerSseInline) Validate() error {
 //
 // # ACP transport configuration
 //
-// Only available when the Agent capabilities indicate 'mcp_capabilities.acp' is 'true'.
+// Only available when the Agent capabilities indicate 'mcpCapabilities.acp' is 'true'.
 // The MCP server is provided by an ACP component and communicates over the ACP channel.
 type McpServerAcpInline struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -9583,11 +11876,11 @@ func (v *McpServerAcpInline) Validate() error {
 type McpServer struct {
 	// HTTP transport configuration
 	//
-	// Only available when the Agent capabilities indicate 'mcp_capabilities.http' is 'true'.
+	// Only available when the Agent capabilities indicate 'mcpCapabilities.http' is 'true'.
 	Http *McpServerHttpInline `json:"-"`
 	// SSE transport configuration
 	//
-	// Only available when the Agent capabilities indicate 'mcp_capabilities.sse' is 'true'.
+	// Only available when the Agent capabilities indicate 'mcpCapabilities.sse' is 'true'.
 	Sse *McpServerSseInline `json:"-"`
 	// **UNSTABLE**
 	//
@@ -9595,7 +11888,7 @@ type McpServer struct {
 	//
 	// # ACP transport configuration
 	//
-	// Only available when the Agent capabilities indicate 'mcp_capabilities.acp' is 'true'.
+	// Only available when the Agent capabilities indicate 'mcpCapabilities.acp' is 'true'.
 	// The MCP server is provided by an ACP component and communicates over the ACP channel.
 	Acp *McpServerAcpInline `json:"-"`
 	// Stdio transport configuration
@@ -10088,6 +12381,74 @@ func (v *McpServerStdio) UnmarshalJSON(data []byte) error {
 // Unique identifier for a message within a session.
 type MessageId string
 
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// One model's part of the running total in 'cumulativeUsage'.
+//
+// See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
+type ModelUsage struct {
+	// The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The model that processed these tokens.
+	//
+	// Agents SHOULD send the identifier used for the calls, such as the provider's model
+	// ID. A display name or an alias is not that identifier.
+	Model string `json:"model"`
+	// This model's part of the total.
+	Usage Usage `json:"usage"`
+}
+
+func (v *ModelUsage) UnmarshalJSON(data []byte) error {
+	type Alias ModelUsage
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = ModelUsage(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded ModelUsage
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["model"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Model, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["usage"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Usage, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
 // Items for a multi-select (array) property schema.
 // Multi-select string items with plain string values.
 type MultiSelectItemsString struct {
@@ -10509,20 +12870,35 @@ type NewSessionRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots for this session. Each path must be absolute.
+	// Additional workspace roots for this session. Each path MUST be absolute.
 	//
 	// These expand the session's filesystem scope without changing 'cwd', which
 	// remains the base for relative paths. When omitted or empty, no
 	// additional roots are activated for the new session.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
+	// Initial values for the new session's configuration options.
+	//
+	// Clients MUST NOT send 'configOptions' unless the Agent advertises
+	// 'sessionCapabilities.options'. When they include the field, they MUST send an
+	// array. Omit it or send '[]' to use the Agent's defaults for the new session.
+	//
+	// The Agent applies the entries in order, as if the Client had called
+	// 'session/set_config_option' once per entry after setup.
+	//
+	// The Agent MUST reject the request with '-32602' (Invalid params) if an entry does not
+	// match the schema or two entries have the same 'configId'. It MUST ignore an entry if
+	// the 'configId' is unknown, the 'type' does not match the option, or the option does
+	// not accept the value at that point.
+	//
+	// The Agent MUST return the values the session actually has in 'configOptions' in the
+	// response. It SHOULD NOT send 'config_option_update' notifications for these entries.
+	// It SHOULD NOT send other 'session/update' notifications caused by these entries
+	// before it responds.
+	ConfigOptions []InitialSessionConfigOption `json:"configOptions,omitempty"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
 	// List of MCP (Model Context Protocol) servers the agent should connect to.
 	McpServers []McpServer `json:"mcpServers"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// System-level instructions for the new session.
 	//
 	// Optional. Omitted and 'null' are equivalent and mean the Agent uses its
@@ -10556,6 +12932,18 @@ func (v *NewSessionRequest) UnmarshalJSON(data []byte) error {
 		}
 		if ok {
 			if err := decodeJSONField(raw, &decoded.AdditionalDirectories, false, []byte("[]")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configOptions"]
+		if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			raw = []byte("[]")
+			ok = true
+		}
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ConfigOptions, false, []byte("[]")); err != nil {
 				return err
 			}
 		}
@@ -10955,11 +13343,7 @@ const (
 	PermissionOptionKindRejectAlways PermissionOptionKind = "reject_always"
 )
 
-// An execution plan for accomplishing complex tasks.
-//
-// Plans consist of multiple entries representing individual tasks or goals.
-// Agents report plans to clients to provide visibility into their execution strategy.
-// Plans can evolve during execution as the agent discovers new requirements or completes tasks.
+// A checklist sent with the 'plan' session update.
 //
 // See protocol docs: [Agent Plan](https://agentclientprotocol.com/protocol/v1/draft/agent-plan)
 type Plan struct {
@@ -10971,8 +13355,8 @@ type Plan struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating a plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces the entire plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the entire checklist with each update.
 	Entries []PlanEntry `json:"entries"`
 }
 
@@ -11006,10 +13390,6 @@ func (v *Plan) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Capabilities for receiving 'plan_update' and 'plan_removed' session updates.
 type PlanCapabilities struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -11148,80 +13528,9 @@ const (
 	PlanEntryStatusCompleted  PlanEntryStatus = "completed"
 )
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// A plan represented by a file URI.
-type PlanFile struct {
-	// The _meta property is reserved by ACP to allow clients and agents to attach additional
-	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
-	// these keys.
-	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
-	Meta map[string]any `json:"_meta,omitempty"`
-	// The plan ID to update.
-	PlanId PlanId `json:"planId"`
-	// The URI of the file containing the plan.
-	Uri string `json:"uri"`
-}
-
-func (v *PlanFile) UnmarshalJSON(data []byte) error {
-	type Alias PlanFile
-	var quick Alias
-	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		if err := json.Unmarshal(data, &quick); err == nil {
-			*v = PlanFile(quick)
-			return nil
-		}
-	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(data, &object); err != nil {
-		return err
-	}
-	if object == nil {
-		return errors.New("expected an object")
-	}
-	var decoded PlanFile
-	{
-		raw, ok := object["_meta"]
-		if ok {
-			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
-				return err
-			}
-		}
-	}
-	{
-		raw, ok := object["planId"]
-		if ok {
-			if err := decodeJSONField(raw, &decoded.PlanId, false, []byte("")); err != nil {
-				return err
-			}
-		}
-	}
-	{
-		raw, ok := object["uri"]
-		if ok {
-			if err := decodeJSONField(raw, &decoded.Uri, false, []byte("")); err != nil {
-				return err
-			}
-		}
-	}
-	*v = decoded
-	return nil
-}
-
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Unique identifier for a plan within a session.
 type PlanId string
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // A plan represented as structured entries.
 type PlanItems struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -11232,8 +13541,8 @@ type PlanItems struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating an item-based plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces that plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the checklist with this 'planId' on each update.
 	Entries []PlanEntry `json:"entries"`
 	// The plan ID to update.
 	PlanId PlanId `json:"planId"`
@@ -11277,11 +13586,7 @@ func (v *PlanItems) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// A plan represented as raw markdown content.
+// A plan represented as Markdown.
 type PlanMarkdown struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -11289,8 +13594,14 @@ type PlanMarkdown struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Markdown content for the plan.
+	// The complete plan as Markdown, not just the text that changed.
 	Content string `json:"content"`
+	// The absolute path of the file that holds this plan.
+	//
+	// Omitted and 'null' both mean the plan has no file. A supplied path MUST
+	// be absolute. 'content' is the plan to display whether or not 'path' is set.
+	// Clients can use 'path' to open the file.
+	Path *string `json:"path,omitempty"`
 	// The plan ID to update.
 	PlanId PlanId `json:"planId"`
 }
@@ -11329,6 +13640,14 @@ func (v *PlanMarkdown) UnmarshalJSON(data []byte) error {
 		}
 	}
 	{
+		raw, ok := object["path"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Path, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
 		raw, ok := object["planId"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.PlanId, false, []byte("")); err != nil {
@@ -11340,10 +13659,6 @@ func (v *PlanMarkdown) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Removal notice for a plan identified by ID.
 type PlanRemoved struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -11352,7 +13667,7 @@ type PlanRemoved struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// The plan ID to remove.
+	// The plan ID to remove. Clients MUST ignore a removal for an unknown ID.
 	PlanId PlanId `json:"planId"`
 }
 
@@ -11393,10 +13708,6 @@ func (v *PlanRemoved) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // A content update for a plan identified by ID.
 type PlanUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -11405,7 +13716,7 @@ type PlanUpdate struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// The updated plan content.
+	// Replaces the whole plan with this 'planId', even if its 'type' changes.
 	Plan PlanUpdateContent `json:"plan"`
 }
 
@@ -11446,10 +13757,6 @@ func (v *PlanUpdate) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Updated content for a plan.
 // Structured plan entries.
 type PlanUpdateContentItems struct {
@@ -11461,8 +13768,8 @@ type PlanUpdateContentItems struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating an item-based plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces that plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the checklist with this 'planId' on each update.
 	Entries []PlanEntry `json:"entries"`
 	// The plan ID to update.
 	PlanId PlanId `json:"planId"`
@@ -11530,15 +13837,9 @@ func (v *PlanUpdateContentItems) Validate() error {
 
 // A URI pointing to a file containing the plan.
 type PlanUpdateContentFile struct {
-	// The _meta property is reserved by ACP to allow clients and agents to attach additional
-	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
-	// these keys.
-	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
-	Meta map[string]any `json:"_meta,omitempty"`
-	// The plan ID to update.
-	PlanId PlanId `json:"planId"`
-	Type   string `json:"type"`
+	Meta   map[string]any `json:"_meta,omitempty"`
+	PlanId PlanId         `json:"planId"`
+	Type   string         `json:"type"`
 	// The URI of the file containing the plan.
 	Uri string `json:"uri"`
 }
@@ -11609,7 +13910,7 @@ func (v *PlanUpdateContentFile) Validate() error {
 	return nil
 }
 
-// Raw markdown content for the plan.
+// The complete plan as Markdown.
 type PlanUpdateContentMarkdown struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -11617,8 +13918,14 @@ type PlanUpdateContentMarkdown struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Markdown content for the plan.
+	// The complete plan as Markdown, not just the text that changed.
 	Content string `json:"content"`
+	// The absolute path of the file that holds this plan.
+	//
+	// Omitted and 'null' both mean the plan has no file. A supplied path MUST
+	// be absolute. 'content' is the plan to display whether or not 'path' is set.
+	// Clients can use 'path' to open the file.
+	Path *string `json:"path,omitempty"`
 	// The plan ID to update.
 	PlanId PlanId `json:"planId"`
 	Type   string `json:"type"`
@@ -11653,6 +13960,14 @@ func (v *PlanUpdateContentMarkdown) UnmarshalJSON(data []byte) error {
 		raw, ok := object["content"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.Content, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["path"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Path, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -11695,7 +14010,7 @@ type PlanUpdateContent struct {
 	Items *PlanUpdateContentItems `json:"-"`
 	// A URI pointing to a file containing the plan.
 	File *PlanUpdateContentFile `json:"-"`
-	// Raw markdown content for the plan.
+	// The complete plan as Markdown.
 	Markdown        *PlanUpdateContentMarkdown `json:"-"`
 	validationError string                     `json:"-"`
 }
@@ -12027,11 +14342,7 @@ type PromptResponse struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Indicates why the agent stopped processing the turn.
 	StopReason StopReason `json:"stopReason"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
-	// Token usage for this turn (optional).
+	// kandev: Usage preserves the pre-1.39 prompt and idle usage payload still emitted by legacy agents.
 	Usage *Usage `json:"usage,omitempty"`
 }
 
@@ -12068,10 +14379,75 @@ func (v *PromptResponse) UnmarshalJSON(data []byte) error {
 			}
 		}
 	}
+	if raw, ok := object["usage"]; ok {
+		if err := json.Unmarshal(raw, &decoded.Usage); err != nil {
+			return err
+		}
+		delete(object, "usage")
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *PromptResponse) Validate() error {
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A prompt the Agent predicts the user will send next.
+type PromptSuggestion struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The content of the suggested prompt.
+	//
+	// Required and non-null. Must contain at least one content block. This is
+	// the same type as the 'prompt' field of 'session/prompt', and the Client
+	// can send it in that field unchanged.
+	//
+	// Agents MUST only use 'text' and 'resource_link' content blocks, and
+	// other content block types that both the Agent's prompt capabilities
+	// and the Client's 'session.promptSuggestions' capability advertise.
+	// Agents MUST NOT send a prompt whose only content is empty or
+	// whitespace-only text.
+	Prompt []ContentBlock `json:"prompt"`
+}
+
+func (v *PromptSuggestion) UnmarshalJSON(data []byte) error {
+	type Alias PromptSuggestion
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = PromptSuggestion(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded PromptSuggestion
 	{
-		raw, ok := object["usage"]
+		raw, ok := object["_meta"]
 		if ok {
-			if err := decodeJSONField(raw, &decoded.Usage, true, []byte("")); err != nil {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["prompt"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Prompt, false, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -12080,7 +14456,290 @@ func (v *PromptResponse) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (v *PromptResponse) Validate() error {
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Capabilities for audio content in prompt suggestions.
+//
+// Supplying '{}' means the client can offer suggestions that include audio.
+type PromptSuggestionsAudioCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *PromptSuggestionsAudioCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias PromptSuggestionsAudioCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = PromptSuggestionsAudioCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded PromptSuggestionsAudioCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Client support for 'prompt_suggestions_update' session updates.
+//
+// Supplying '{}' means the client can offer prompt suggestions made of 'text'
+// and 'resource_link' content blocks. The client opts in to other content
+// block types with the fields below. They have the same names as the agent's
+// prompt capabilities.
+type PromptSuggestionsCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Whether prompt suggestions may include 'audio' content blocks.
+	//
+	// Optional. Omitted or 'null' both mean the client does not advertise support.
+	// Supplying '{}' means the client can offer suggestions that include audio.
+	Audio *PromptSuggestionsAudioCapabilities `json:"audio,omitempty"`
+	// Whether prompt suggestions may include 'resource' content blocks.
+	//
+	// Optional. Omitted or 'null' both mean the client does not advertise support.
+	// Supplying '{}' means the client can offer suggestions that include
+	// embedded resources.
+	EmbeddedContext *PromptSuggestionsEmbeddedContextCapabilities `json:"embeddedContext,omitempty"`
+	// Whether prompt suggestions may include 'image' content blocks.
+	//
+	// Optional. Omitted or 'null' both mean the client does not advertise support.
+	// Supplying '{}' means the client can offer suggestions that include images.
+	Image *PromptSuggestionsImageCapabilities `json:"image,omitempty"`
+}
+
+func (v *PromptSuggestionsCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias PromptSuggestionsCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = PromptSuggestionsCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded PromptSuggestionsCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["audio"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Audio, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["embeddedContext"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.EmbeddedContext, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["image"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Image, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Capabilities for embedded resources in prompt suggestions.
+//
+// Supplying '{}' means the client can offer suggestions that include
+// 'resource' content blocks.
+type PromptSuggestionsEmbeddedContextCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *PromptSuggestionsEmbeddedContextCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias PromptSuggestionsEmbeddedContextCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = PromptSuggestionsEmbeddedContextCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded PromptSuggestionsEmbeddedContextCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Capabilities for image content in prompt suggestions.
+//
+// Supplying '{}' means the client can offer suggestions that include images.
+type PromptSuggestionsImageCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *PromptSuggestionsImageCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias PromptSuggestionsImageCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = PromptSuggestionsImageCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded PromptSuggestionsImageCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Replaces the session's current list of prompt suggestions.
+//
+// A prompt suggestion is a prompt the Agent predicts the user will send next.
+// The Client offers suggestions where the user writes the next prompt. The
+// list in the most recent update is the current list until the Agent sends
+// another update. A session starts with an empty list.
+//
+// Suggestions are not part of session history. Agents SHOULD NOT include
+// this update when they replay a session.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.promptSuggestions' Client capability.
+type PromptSuggestionsUpdate struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The suggestions the Client can offer, ordered most likely first.
+	//
+	// Required and non-null. An empty list withdraws the suggestions the
+	// Client is offering.
+	Suggestions []PromptSuggestion `json:"suggestions"`
+}
+
+func (v *PromptSuggestionsUpdate) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded PromptSuggestionsUpdate
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["suggestions"]
+		if ok {
+			value, err := decodeJSONArray[PromptSuggestion](raw)
+			if err == nil {
+				decoded.Suggestions = value
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
 	return nil
 }
 
@@ -12123,6 +14782,52 @@ func (v *ProvidersCapabilities) UnmarshalJSON(data []byte) error {
 		return errors.New("expected an object")
 	}
 	var decoded ProvidersCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Quota capabilities supported by the Agent.
+//
+// Supplying '{}' means the Agent supports the 'quota/status' method and can send
+// 'quota/status_update' notifications.
+type QuotaCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *QuotaCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias QuotaCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = QuotaCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded QuotaCapabilities
 	{
 		raw, ok := object["_meta"]
 		if ok {
@@ -12842,7 +15547,7 @@ func (v *RequestPermissionResponse) Validate() error {
 type RequiresActionStateUpdate struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
@@ -12997,26 +15702,39 @@ type ResumeSessionRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the resumed
-	// session. It may differ from any previously used or reported list as long as
+	// session. It MAY differ from any previously used or reported list as long as
 	// the request 'cwd' matches the session's 'cwd'.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
+	// Initial values for the resumed session's configuration options.
+	//
+	// Clients MUST NOT send 'configOptions' unless the Agent advertises
+	// 'sessionCapabilities.options'. When they include the field, they MUST send an
+	// array. Omit it or send '[]' to use the session's restored values.
+	//
+	// The Agent applies the entries in order, as if the Client had called
+	// 'session/set_config_option' once per entry after setup.
+	//
+	// The Agent MUST reject the request with '-32602' (Invalid params) if an entry does not
+	// match the schema or two entries have the same 'configId'. It MUST ignore an entry if
+	// the 'configId' is unknown, the 'type' does not match the option, or the option does
+	// not accept the value at that point.
+	//
+	// The Agent MUST return the values the session actually has in 'configOptions' in the
+	// response. It SHOULD NOT send 'config_option_update' notifications for these entries.
+	ConfigOptions []InitialSessionConfigOption `json:"configOptions,omitempty"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
 	// List of MCP servers to connect to for this session.
 	McpServers []McpServer `json:"mcpServers,omitempty"`
 	// The ID of the session to resume.
 	SessionId SessionId `json:"sessionId"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// System-level instructions for the resumed session.
 	//
-	// Optional. Omitted and 'null' are equivalent; the Agent may then keep a
+	// Optional. Omitted and 'null' are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the session or use its default instructions.
 	// Clients MUST only send this when the Agent advertises
 	// 'sessionCapabilities.systemPrompt', and SHOULD send the same value they used
@@ -13049,6 +15767,18 @@ func (v *ResumeSessionRequest) UnmarshalJSON(data []byte) error {
 		}
 		if ok {
 			if err := decodeJSONField(raw, &decoded.AdditionalDirectories, false, []byte("[]")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configOptions"]
+		if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			raw = []byte("[]")
+			ok = true
+		}
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ConfigOptions, false, []byte("[]")); err != nil {
 				return err
 			}
 		}
@@ -13177,7 +15907,7 @@ const (
 type RunningStateUpdate struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
@@ -13307,9 +16037,67 @@ func (v *SessionAdditionalDirectoriesCapabilities) UnmarshalJSON(data []byte) er
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
+// Capabilities for 'session/archive' and 'session/unarchive'.
+//
+// Supplying '{}' means the agent supports both methods, the 'archived' filter on
+// 'session/list', and 'SessionInfo.archived'.
+type SessionArchiveCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *SessionArchiveCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias SessionArchiveCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SessionArchiveCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionArchiveCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Which sessions 'session/list' returns based on their archive state.
+//
+// Unknown values are preserved so they can be stored, proxied, or forwarded. An Agent MUST
+// return '-32602' for a value it does not support rather than treating it as 'exclude'.
+type SessionArchiveFilter string
+
+const (
+	SessionArchiveFilterExclude SessionArchiveFilter = "exclude"
+	SessionArchiveFilterInclude SessionArchiveFilter = "include"
+	SessionArchiveFilterOnly    SessionArchiveFilter = "only"
+)
+
 // Capability to cancel work in a subagent session without ending that session.
 //
-// Supplying '{}' advertises support; an omitted or 'null' 'cancel' does not.
+// Supplying '{}' advertises support. An omitted or 'null' 'cancel' does not.
 type SessionCancelCapabilities struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -13374,6 +16162,16 @@ type SessionCapabilities struct {
 	// 'SessionInfo.additionalDirectories' to report the complete ordered
 	// additional-root list associated with a listed session.
 	AdditionalDirectories *SessionAdditionalDirectoriesCapabilities `json:"additionalDirectories,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Whether the agent supports 'session/archive' and 'session/unarchive'.
+	//
+	// Optional. Omitted or 'null' both mean the agent does not advertise support.
+	// Supplying '{}' means the agent supports both methods, the 'archived' filter on
+	// 'session/list', and 'SessionInfo.archived'. Agents that advertise it MUST also advertise 'sessionCapabilities.list'.
+	Archive *SessionArchiveCapabilities `json:"archive,omitempty"`
 	// Whether the agent supports 'session/close'.
 	//
 	// Optional. Omitted or 'null' both mean the agent does not advertise support.
@@ -13398,6 +16196,12 @@ type SessionCapabilities struct {
 	// Optional. Omitted or 'null' both mean the agent does not advertise support.
 	// Supplying '{}' means the agent supports listing sessions.
 	List *SessionListCapabilities `json:"list,omitempty"`
+	// Whether the Agent supports 'session/options'.
+	//
+	// Optional. Omitted or 'null' both mean the Agent does not advertise support.
+	// Supplying '{}' means the Agent supports 'session/options' and accepts initial
+	// config option values on session setup requests.
+	Options *SessionOptionsCapabilities `json:"options,omitempty"`
 	// Whether the agent supports 'session/resume'.
 	//
 	// Optional. Omitted or 'null' both mean the agent does not advertise support.
@@ -13407,11 +16211,24 @@ type SessionCapabilities struct {
 	//
 	// This capability is not part of the spec yet, and may be removed or changed at any point.
 	//
+	// Whether the agent supports 'session/status'.
+	//
+	// Optional. Omitted or 'null' both mean the agent does not advertise support.
+	// Supplying '{}' means the agent supports checking session status.
+	Status *SessionStatusCapabilities `json:"status,omitempty"`
 	// Whether the agent supports 'systemPrompt' on session lifecycle requests.
 	//
 	// Optional. Omitted or 'null' both mean the agent does not advertise support.
 	// Supplying '{}' means the agent supports 'systemPrompt' in 'append' mode.
 	SystemPrompt *SessionSystemPromptCapabilities `json:"systemPrompt,omitempty"`
+	// Whether the Agent supports 'session/set_title'.
+	//
+	// Optional. Omitted or 'null' both mean the Agent does not advertise support.
+	// Supplying '{}' means Clients can set session titles.
+	//
+	// Agents report titles through 'session/list' and 'session_info_update' whether or not
+	// they advertise this capability.
+	Title *SessionTitleCapabilities `json:"title,omitempty"`
 }
 
 func (v *SessionCapabilities) UnmarshalJSON(data []byte) error {
@@ -13443,6 +16260,14 @@ func (v *SessionCapabilities) UnmarshalJSON(data []byte) error {
 		raw, ok := object["additionalDirectories"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.AdditionalDirectories, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["archive"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Archive, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -13480,6 +16305,14 @@ func (v *SessionCapabilities) UnmarshalJSON(data []byte) error {
 		}
 	}
 	{
+		raw, ok := object["options"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Options, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
 		raw, ok := object["resume"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.Resume, true, []byte("")); err != nil {
@@ -13488,9 +16321,25 @@ func (v *SessionCapabilities) UnmarshalJSON(data []byte) error {
 		}
 	}
 	{
+		raw, ok := object["status"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Status, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
 		raw, ok := object["systemPrompt"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.SystemPrompt, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["title"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Title, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -13915,6 +16764,7 @@ const (
 	SessionConfigOptionCategoryMode         SessionConfigOptionCategory = "mode"
 	SessionConfigOptionCategoryModel        SessionConfigOptionCategory = "model"
 	SessionConfigOptionCategoryModelConfig  SessionConfigOptionCategory = "model_config"
+	SessionConfigOptionCategorySpeed        SessionConfigOptionCategory = "speed"
 	SessionConfigOptionCategoryThoughtLevel SessionConfigOptionCategory = "thought_level"
 )
 
@@ -14243,6 +17093,15 @@ func (u *SessionConfigSelectOptions) Validate() error {
 // Unique identifier for a session configuration option value.
 type SessionConfigValueId string
 
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Client support for 'cursor_update' session updates.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type SessionCursorsCapabilities struct{}
+
 // Capabilities for the 'session/delete' method.
 //
 // Supplying '{}' means the agent supports deleting sessions from 'session/list'.
@@ -14331,8 +17190,8 @@ func (v *SessionForkCapabilities) UnmarshalJSON(data []byte) error {
 
 // A unique identifier for a conversation session between a client and agent.
 //
-// Sessions maintain their own context, conversation history, and state,
-// allowing multiple independent interactions with the same agent.
+// Each session has its own context, conversation history, and state, so one
+// agent can run several independent sessions.
 //
 // See protocol docs: [Session ID](https://agentclientprotocol.com/protocol/v1/draft/session-setup#session-id)
 type SessionId string
@@ -14345,12 +17204,21 @@ type SessionInfo struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots reported for this session. Each path must be absolute.
+	// Additional workspace roots reported for this session. Each path MUST be absolute.
 	//
 	// When present, this is the complete ordered additional-root list reported
 	// by the Agent. Omitted and empty values are equivalent: the response
 	// reports no additional roots.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Whether the session is archived.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the archive state is not reported.
+	// Agents that advertise the 'sessionCapabilities.archive' capability MUST include it on every listed session.
+	Archived *bool `json:"archived,omitempty"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
 	// Unique identifier for the session
@@ -14384,6 +17252,14 @@ func (v *SessionInfo) UnmarshalJSON(data []byte) error {
 			value, err := decodeJSONArray[string](raw)
 			if err == nil {
 				decoded.AdditionalDirectories = value
+			}
+		}
+	}
+	{
+		raw, ok := object["archived"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Archived, true, []byte("")); err != nil {
+				return err
 			}
 		}
 	}
@@ -14426,7 +17302,7 @@ func (v *SessionInfo) UnmarshalJSON(data []byte) error {
 // Update to session metadata. All fields are optional to support partial updates.
 //
 // Agents send this notification to update session information like title or custom metadata.
-// This allows clients to display dynamic session names and track session state changes.
+// Clients can use it to keep session titles and state current.
 type SessionInfoUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -14526,17 +17402,13 @@ func (v *SessionListCapabilities) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // An upsert for an inter-session message.
 type SessionMessage struct {
-	// Omitted leaves metadata unchanged; 'null' removes it.
+	// Omitted leaves metadata unchanged. 'null' removes it.
 	//
 	// Implementations MUST NOT make assumptions about values in '_meta'.
 	Meta Optional[map[string]any] `json:"_meta,omitempty"`
-	// Omitted leaves content unchanged; 'null' or '[]' clears it.
+	// Omitted leaves content unchanged. 'null' or '[]' clears it.
 	// A non-empty array replaces all content.
 	Content Optional[[]ContentBlock] `json:"content,omitempty"`
 	// Identifier of this message within the enclosing session's transcript.
@@ -14544,22 +17416,22 @@ type SessionMessage struct {
 	// On an outgoing view, the 'messageId' of the same message's incoming view in the
 	// recipient's transcript.
 	//
-	// Omitted leaves the stored value unchanged; 'null' clears it; a value replaces it. It can arrive
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it. It can arrive
 	// after the message starts streaming.
 	RecipientMessageId Optional[MessageId] `json:"recipientMessageId,omitempty"`
 	// The receiving session.
 	//
-	// Omitted leaves the stored value unchanged; 'null' clears it; a value replaces it.
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it.
 	RecipientSessionId Optional[SessionId] `json:"recipientSessionId,omitempty"`
 	// On an incoming view, the 'messageId' of the same message's outgoing view in the
 	// sender's transcript.
 	//
-	// Omitted leaves the stored value unchanged; 'null' clears it; a value replaces it. It can arrive
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it. It can arrive
 	// after the message starts streaming.
 	SenderMessageId Optional[MessageId] `json:"senderMessageId,omitempty"`
 	// The sending session.
 	//
-	// Omitted leaves the stored value unchanged; 'null' clears it; a value replaces it.
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it.
 	SenderSessionId Optional[SessionId] `json:"senderSessionId,omitempty"`
 }
 
@@ -14645,16 +17517,12 @@ func (v *SessionMessage) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // A streamed content block of an inter-session message.
 //
 // A chunk carries only content. The message's participants and references come from
 // 'session_message' upserts, which can arrive before, between, or after its chunks.
 type SessionMessageChunk struct {
-	// Optional and nullable chunk-scoped metadata; omitted or 'null' means none.
+	// Optional and nullable chunk-scoped metadata. Omitted or 'null' means none.
 	//
 	// Implementations MUST NOT make assumptions about values in '_meta'.
 	Meta map[string]any `json:"_meta,omitempty"`
@@ -14902,6 +17770,282 @@ func (v *SessionNotification) Validate() error {
 	return nil
 }
 
+// Capabilities for the 'session/options' method.
+//
+// Supplying '{}' means the Agent supports 'session/options' and accepts initial config
+// option values on session setup requests.
+//
+// See protocol docs: [Checking support](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#checking-support)
+type SessionOptionsCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *SessionOptionsCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias SessionOptionsCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SessionOptionsCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionOptionsCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// Request parameters for 'session/options', which returns the config options a session
+// would start with, without creating or resuming it.
+//
+// Only available if the Agent supports the 'sessionCapabilities.options' capability.
+//
+// When it answers 'session/options', the Agent MUST NOT create or resume a session, send
+// 'session/update' notifications, add an entry to 'session/list', or change an existing
+// session. It SHOULD NOT connect to MCP servers. It MAY start a process to learn its
+// options, and the same rules apply to that process.
+//
+// See protocol docs: [Querying options](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#querying-options)
+type SessionOptionsRequest struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Additional workspace roots the session would use alongside 'cwd'.
+	//
+	// If a Client includes 'additionalDirectories', it MUST send an array of absolute
+	// paths. Omit the field or send '[]' to use 'cwd' as the only workspace root.
+	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
+	// The working directory the session would use. Must be an absolute path.
+	Cwd string `json:"cwd"`
+	// The ID of an existing session.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean a new session.
+	// Clients MUST NOT send 'sessionId' unless the Agent supports at least one
+	// of these methods.
+	//
+	// - 'session/load' ('loadSession')
+	// - 'session/resume' ('sessionCapabilities.resume')
+	// - 'session/fork' ('sessionCapabilities.fork')
+	//
+	// For an existing session, the Agent returns the options that 'session/load'
+	// or 'session/resume' would return for the same 'cwd' and 'additionalDirectories'.
+	// The same 'cwd' rules apply.
+	//
+	// The Agent doesn't require the session to be active on this connection.
+	// If the session does not exist, the Agent MUST respond with '-32002'
+	// (Resource not found).
+	SessionId *SessionId `json:"sessionId,omitempty"`
+}
+
+func (v *SessionOptionsRequest) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionOptionsRequest
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["additionalDirectories"]
+		if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			raw = []byte("[]")
+			ok = true
+		}
+		if ok {
+			if err := decodeJSONField(raw, &decoded.AdditionalDirectories, false, []byte("[]")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["cwd"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Cwd, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *SessionOptionsRequest) Validate() error {
+	if v.Cwd == "" {
+		return fmt.Errorf("cwd is required")
+	}
+	return nil
+}
+
+// Response from 'session/options'.
+//
+// The response is a snapshot. The options a session actually starts with are the ones
+// in the session setup response.
+//
+// Agents MUST NOT return 'type: "boolean"' options unless the Client advertised
+// 'clientCapabilities.session.configOptions.boolean'.
+//
+// See protocol docs: [Querying options](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#querying-options)
+type SessionOptionsResponse struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The config options the session would start with. They follow the same rules as
+	// 'configOptions' in the 'session/new' response.
+	//
+	// Optional. Omitted, 'null', or empty means no config options are advertised.
+	ConfigOptions []SessionConfigOption `json:"configOptions,omitempty"`
+	// The mode state the session would start with, if the Agent supports modes.
+	//
+	// See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/draft/session-modes)
+	Modes *SessionModeState `json:"modes,omitempty"`
+}
+
+func (v *SessionOptionsResponse) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionOptionsResponse
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configOptions"]
+		if ok {
+			value, err := decodeJSONArray[SessionConfigOption](raw)
+			if err == nil {
+				decoded.ConfigOptions = value
+			}
+		}
+	}
+	{
+		raw, ok := object["modes"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Modes, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *SessionOptionsResponse) Validate() error {
+	return nil
+}
+
+// A display-only reference to a session the tool call operates on.
+//
+// For example, a tool call that waits for several subagents can include
+// one reference for each child.
+//
+// The Client already knows the session ID from session setup or a
+// 'subagent_update' announcement, with one exception. A replayed tool call
+// can keep the recorded ID of an unavailable session.
+//
+// A reference does not announce a session, establish ownership, or give
+// the Client control over it. It does not show whether the session received
+// or finished any work.
+//
+// See protocol docs: [Sessions](https://agentclientprotocol.com/protocol/v1/draft/tool-calls#sessions)
+type SessionReference struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The referenced session.
+	SessionId SessionId `json:"sessionId"`
+}
+
+func (v *SessionReference) UnmarshalJSON(data []byte) error {
+	type Alias SessionReference
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SessionReference(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionReference
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
 // Capabilities for the 'session/resume' method.
 //
 // Supplying '{}' means the agent supports resuming sessions.
@@ -14947,6 +18091,47 @@ func (v *SessionResumeCapabilities) UnmarshalJSON(data []byte) error {
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
+// Capabilities for the 'session/status' method.
+//
+// Supplying '{}' means the agent supports checking session status.
+type SessionStatusCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *SessionStatusCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias SessionStatusCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SessionStatusCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionStatusCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
 // Capabilities for client-provided system prompts.
 //
 // Supplying '{}' means the agent supports 'systemPrompt' on session lifecycle
@@ -15001,10 +18186,6 @@ func (v *SessionSystemPromptCapabilities) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // System prompt delivery modes the agent supports in addition to 'append'.
 //
 // 'append' has no entry because every agent advertising
@@ -15061,10 +18242,6 @@ func (v *SessionSystemPromptModeCapabilities) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Capabilities for the 'override' system prompt mode.
 //
 // Supplying '{}' means the agent supports replacing its built-in default
@@ -15095,6 +18272,49 @@ func (v *SessionSystemPromptOverrideCapabilities) UnmarshalJSON(data []byte) err
 		return errors.New("expected an object")
 	}
 	var decoded SessionSystemPromptOverrideCapabilities
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// Capabilities for the 'session/set_title' method.
+//
+// Supplying '{}' means Clients can set session titles.
+//
+// See protocol docs: [Checking support](https://agentclientprotocol.com/protocol/v1/draft/session-titles#checking-support)
+type SessionTitleCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *SessionTitleCapabilities) UnmarshalJSON(data []byte) error {
+	type Alias SessionTitleCapabilities
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SessionTitleCapabilities(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionTitleCapabilities
 	{
 		raw, ok := object["_meta"]
 		if ok {
@@ -15661,8 +18881,8 @@ type SessionUpdatePlan struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating a plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces the entire plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the entire checklist with each update.
 	Entries       []PlanEntry `json:"entries"`
 	SessionUpdate string      `json:"sessionUpdate"`
 }
@@ -15715,11 +18935,8 @@ func (v *SessionUpdatePlan) Validate() error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// A content update for a plan identified by ID.
+// Replaces the plan with this ID. Agents MUST NOT send this update unless
+// the Client advertised 'plan'.
 type SessionPlanUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -15727,7 +18944,7 @@ type SessionPlanUpdate struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// The updated plan content.
+	// Replaces the whole plan with this 'planId', even if its 'type' changes.
 	Plan          PlanUpdateContent `json:"plan"`
 	SessionUpdate string            `json:"sessionUpdate"`
 }
@@ -15787,11 +19004,8 @@ func (v *SessionPlanUpdate) Validate() error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// Removal notice for a plan identified by ID.
+// Removes the plan with this ID. Agents MUST NOT send this update unless
+// the Client advertised 'plan'.
 type SessionUpdatePlanRemoved struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -15799,7 +19013,7 @@ type SessionUpdatePlanRemoved struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// The plan ID to remove.
+	// The plan ID to remove. Clients MUST ignore a removal for an unknown ID.
 	PlanId        PlanId `json:"planId"`
 	SessionUpdate string `json:"sessionUpdate"`
 }
@@ -16135,8 +19349,17 @@ type SessionUsageUpdate struct {
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Cumulative session cost (optional).
-	Cost          *Cost  `json:"cost,omitempty"`
-	SessionUpdate string `json:"sessionUpdate"`
+	Cost *Cost `json:"cost,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Running total of tokens for the session and its subagents.
+	//
+	// Omitted leaves the last reported total unchanged. 'null' clears it. A value replaces it
+	// as a whole.
+	CumulativeUsage *CumulativeUsage `json:"cumulativeUsage,omitempty"`
+	SessionUpdate   string           `json:"sessionUpdate"`
 	// Total context window size in tokens.
 	Size int `json:"size"`
 	// Tokens currently in context.
@@ -16172,6 +19395,14 @@ func (v *SessionUsageUpdate) UnmarshalJSON(data []byte) error {
 		raw, ok := object["cost"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.Cost, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["cumulativeUsage"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CumulativeUsage, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -16485,41 +19716,304 @@ func (v *SessionUpdateCompactionSummaryChunk) Validate() error {
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
+// Replaces the session's current list of prompt suggestions.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.promptSuggestions' Client capability.
+type SessionPromptSuggestionsUpdate struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta          map[string]any `json:"_meta,omitempty"`
+	SessionUpdate string         `json:"sessionUpdate"`
+	// The suggestions the Client can offer, ordered most likely first.
+	//
+	// Required and non-null. An empty list withdraws the suggestions the
+	// Client is offering.
+	Suggestions []PromptSuggestion `json:"suggestions"`
+}
+
+func (v *SessionPromptSuggestionsUpdate) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionPromptSuggestionsUpdate
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionUpdate"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionUpdate, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["suggestions"]
+		if ok {
+			value, err := decodeJSONArray[PromptSuggestion](raw)
+			if err == nil {
+				decoded.Suggestions = value
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *SessionPromptSuggestionsUpdate) Validate() error {
+	if v.SessionUpdate == "" {
+		return fmt.Errorf("sessionUpdate is required")
+	}
+	if v.Suggestions == nil {
+		return fmt.Errorf("suggestions is required")
+	}
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor has been announced or its capabilities have changed.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.cursors' Client capability.
+type SessionCursorUpdate struct {
+	// Extensible metadata patch for this cursor.
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Where the cursor is, relative to an entity the Client holds.
+	//
+	// Required on the first update for a cursor. The Agent MUST NOT change it afterwards.
+	// A later update can omit it or repeat the same anchor. Omitted and 'null' are
+	// equivalent and leave the stored anchor unchanged.
+	Anchor *CursorAnchor `json:"anchor,omitempty"`
+	// The methods that currently accept this cursor.
+	//
+	// Omission leaves the capabilities unchanged, 'null' clears them, and an object replaces
+	// the whole previous value. A new cursor starts with none.
+	Capabilities *CursorCapabilities `json:"capabilities,omitempty"`
+	// The Agent-owned ID of this cursor, unique within the session.
+	CursorId      CursorId `json:"cursorId"`
+	SessionUpdate string   `json:"sessionUpdate"`
+}
+
+func (v *SessionCursorUpdate) UnmarshalJSON(data []byte) error {
+	type Alias SessionCursorUpdate
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SessionCursorUpdate(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionCursorUpdate
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["anchor"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Anchor, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["capabilities"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Capabilities, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["cursorId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CursorId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionUpdate"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionUpdate, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *SessionCursorUpdate) Validate() error {
+	if v.CursorId == "" {
+		return fmt.Errorf("cursorId is required")
+	}
+	if v.SessionUpdate == "" {
+		return fmt.Errorf("sessionUpdate is required")
+	}
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Reports the tokens that a completed model call used.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.tokenUsage' Client capability.
+type SessionUpdateTokenUsage struct {
+	// The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The model that processed these tokens. An update that has a 'model' covers calls
+	// to that model only.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting the
+	// model. Agents SHOULD send it when they know which model processed the tokens.
+	//
+	// Agents SHOULD send the identifier used for the call, such as the provider's model
+	// ID. A display name or an alias is not that identifier. Clients use 'model' as a
+	// label and do not parse it.
+	Model         *string `json:"model,omitempty"`
+	SessionUpdate string  `json:"sessionUpdate"`
+	// The token counts that this update reports.
+	Usage Usage `json:"usage"`
+}
+
+func (v *SessionUpdateTokenUsage) UnmarshalJSON(data []byte) error {
+	type Alias SessionUpdateTokenUsage
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SessionUpdateTokenUsage(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SessionUpdateTokenUsage
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["model"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Model, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionUpdate"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionUpdate, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["usage"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Usage, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *SessionUpdateTokenUsage) Validate() error {
+	if v.SessionUpdate == "" {
+		return fmt.Errorf("sessionUpdate is required")
+	}
+	return nil
+}
+
 // Announces a child session created and owned by this session, or updates
 // that ownership association's metadata.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'subagents' Client capability.
+//
+// See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/draft/subagents)
 type SessionSubagentUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
-	// Omitted means unchanged; 'null' removes the metadata.
+	// Omitted means unchanged. 'null' removes the metadata.
 	Meta Optional[map[string]any] `json:"_meta,omitempty"`
-	// Additional workspace roots for the child. Each path must be absolute.
+	// Additional workspace roots for the child. Each path MUST be absolute.
 	//
-	// Optional and nullable. Omitted means unchanged; 'null' clears the
+	// Optional and nullable. Omitted means unchanged. 'null' clears the
 	// reported value. While unset, the child inherits its immediate parent's
 	// effective additional directories, independently of 'cwd'. A concrete
-	// array replaces the whole list; '[]' reports no additional directories.
+	// array replaces the whole list. '[]' reports no additional directories.
 	// Clients use these values for the child's root set.
 	AdditionalDirectories Optional[[]string] `json:"additionalDirectories,omitempty"`
 	// Client-initiated session mutations permitted for this subagent session.
 	//
-	// Omitted means unchanged; 'null' clears the capability set and disables
+	// Omitted means unchanged. 'null' clears the capability set and disables
 	// child mutations. If never supplied, no session mutations are permitted.
 	// Read-only operations retain their normal protocol semantics and capability
 	// requirements. A concrete object replaces the whole capability set.
 	Capabilities Optional[SubagentSessionCapabilities] `json:"capabilities,omitempty"`
 	// The child's working directory. Must be an absolute path.
 	//
-	// Optional and nullable. Omitted means unchanged; 'null' clears the
+	// Optional and nullable. Omitted means unchanged. 'null' clears the
 	// reported value. While unset, the child inherits its immediate parent's
 	// effective working directory. Clients use this value for the child's
 	// root set and as the default terminal working directory.
 	Cwd Optional[string] `json:"cwd,omitempty"`
 	// The parent's human-readable description of the child's role or purpose.
 	//
-	// Omitted means unchanged; 'null' clears it. If unset, the Client chooses
+	// Omitted means unchanged. 'null' clears it. If unset, the Client chooses
 	// a fallback presentation. This is current display metadata, not the
 	// history of instructions sent to the child.
 	Description Optional[string] `json:"description,omitempty"`
@@ -16528,14 +20022,14 @@ type SessionSubagentUpdate struct {
 	SessionUpdate string    `json:"sessionUpdate"`
 	// Current state snapshot for the child session.
 	//
-	// Omitted means unchanged; 'null' clears the current activity without
+	// Omitted means unchanged. 'null' clears the current activity without
 	// asserting idle or sending an 'unknown' snapshot. A concrete state
 	// replaces the previous state object wholesale. If never supplied, the
 	// current activity is unset/unconfirmed.
 	State Optional[StateUpdate] `json:"state,omitempty"`
 	// The parent's human-readable display title for this child. It need not be unique.
 	//
-	// Omitted means unchanged; 'null' clears it. If unset, the Client chooses
+	// Omitted means unchanged. 'null' clears it. If unset, the Client chooses
 	// a fallback presentation.
 	Title Optional[string] `json:"title,omitempty"`
 }
@@ -16648,18 +20142,19 @@ func (v *SessionSubagentUpdate) Validate() error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // A message upsert observed in this session's transcript, sent to or
 // received from another session.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'subagents' Client capability.
+//
+// See protocol docs: [Session-directed messages](https://agentclientprotocol.com/protocol/v1/draft/prompt-turn#session-directed-messages)
 type SessionUpdateSessionMessage struct {
-	// Omitted leaves metadata unchanged; 'null' removes it.
+	// Omitted leaves metadata unchanged. 'null' removes it.
 	//
 	// Implementations MUST NOT make assumptions about values in '_meta'.
 	Meta Optional[map[string]any] `json:"_meta,omitempty"`
-	// Omitted leaves content unchanged; 'null' or '[]' clears it.
+	// Omitted leaves content unchanged. 'null' or '[]' clears it.
 	// A non-empty array replaces all content.
 	Content Optional[[]ContentBlock] `json:"content,omitempty"`
 	// Identifier of this message within the enclosing session's transcript.
@@ -16667,22 +20162,22 @@ type SessionUpdateSessionMessage struct {
 	// On an outgoing view, the 'messageId' of the same message's incoming view in the
 	// recipient's transcript.
 	//
-	// Omitted leaves the stored value unchanged; 'null' clears it; a value replaces it. It can arrive
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it. It can arrive
 	// after the message starts streaming.
 	RecipientMessageId Optional[MessageId] `json:"recipientMessageId,omitempty"`
 	// The receiving session.
 	//
-	// Omitted leaves the stored value unchanged; 'null' clears it; a value replaces it.
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it.
 	RecipientSessionId Optional[SessionId] `json:"recipientSessionId,omitempty"`
 	// On an incoming view, the 'messageId' of the same message's outgoing view in the
 	// sender's transcript.
 	//
-	// Omitted leaves the stored value unchanged; 'null' clears it; a value replaces it. It can arrive
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it. It can arrive
 	// after the message starts streaming.
 	SenderMessageId Optional[MessageId] `json:"senderMessageId,omitempty"`
 	// The sending session.
 	//
-	// Omitted leaves the stored value unchanged; 'null' clears it; a value replaces it.
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it.
 	SenderSessionId Optional[SessionId] `json:"senderSessionId,omitempty"`
 	SessionUpdate   string              `json:"sessionUpdate"`
 }
@@ -16787,13 +20282,14 @@ func (v *SessionUpdateSessionMessage) Validate() error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // One content block appended to a sent or received session message.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'subagents' Client capability.
+//
+// See protocol docs: [Session-directed messages](https://agentclientprotocol.com/protocol/v1/draft/prompt-turn#session-directed-messages)
 type SessionUpdateSessionMessageChunk struct {
-	// Optional and nullable chunk-scoped metadata; omitted or 'null' means none.
+	// Optional and nullable chunk-scoped metadata. Omitted or 'null' means none.
 	//
 	// Implementations MUST NOT make assumptions about values in '_meta'.
 	Meta map[string]any `json:"_meta,omitempty"`
@@ -16884,17 +20380,11 @@ type SessionUpdate struct {
 	// The agent's execution plan for complex tasks.
 	// See protocol docs: [Agent Plan](https://agentclientprotocol.com/protocol/v1/draft/agent-plan)
 	Plan *SessionUpdatePlan `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
-	// A content update for a plan identified by ID.
+	// Replaces the plan with this ID. Agents MUST NOT send this update unless
+	// the Client advertised 'plan'.
 	PlanUpdate *SessionPlanUpdate `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
-	// Removal notice for a plan identified by ID.
+	// Removes the plan with this ID. Agents MUST NOT send this update unless
+	// the Client advertised 'plan'.
 	PlanRemoved *SessionUpdatePlanRemoved `json:"-"`
 	// Available commands are ready or have changed
 	AvailableCommandsUpdate *SessionAvailableCommandsUpdate `json:"-"`
@@ -16927,21 +20417,51 @@ type SessionUpdate struct {
 	//
 	// This capability is not part of the spec yet, and may be removed or changed at any point.
 	//
+	// Replaces the session's current list of prompt suggestions.
+	//
+	// Agents MUST only send this update when the Client advertised
+	// the 'session.promptSuggestions' Client capability.
+	PromptSuggestionsUpdate *SessionPromptSuggestionsUpdate `json:"-"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// A session cursor has been announced or its capabilities have changed.
+	//
+	// Agents MUST only send this update when the Client advertised
+	// the 'session.cursors' Client capability.
+	CursorUpdate *SessionCursorUpdate `json:"-"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Reports the tokens that a completed model call used.
+	//
+	// Agents MUST only send this update when the Client advertised
+	// the 'session.tokenUsage' Client capability.
+	TokenUsage *SessionUpdateTokenUsage `json:"-"`
 	// Announces a child session created and owned by this session, or updates
 	// that ownership association's metadata.
+	//
+	// Agents MUST only send this update when the Client advertised
+	// the 'subagents' Client capability.
+	//
+	// See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/draft/subagents)
 	SubagentUpdate *SessionSubagentUpdate `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// A message upsert observed in this session's transcript, sent to or
 	// received from another session.
+	//
+	// Agents MUST only send this update when the Client advertised
+	// the 'subagents' Client capability.
+	//
+	// See protocol docs: [Session-directed messages](https://agentclientprotocol.com/protocol/v1/draft/prompt-turn#session-directed-messages)
 	SessionMessage *SessionUpdateSessionMessage `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// One content block appended to a sent or received session message.
+	//
+	// Agents MUST only send this update when the Client advertised
+	// the 'subagents' Client capability.
+	//
+	// See protocol docs: [Session-directed messages](https://agentclientprotocol.com/protocol/v1/draft/prompt-turn#session-directed-messages)
 	SessionMessageChunk *SessionUpdateSessionMessageChunk `json:"-"`
 	validationError     string                            `json:"-"`
 }
@@ -17005,6 +20525,13 @@ func (u *SessionUpdate) UnmarshalJSON(b []byte) error {
 				}
 				u.CurrentModeUpdate = &v
 				return nil
+			case "cursor_update":
+				var v SessionCursorUpdate
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.CursorUpdate = &v
+				return nil
 			case "notice":
 				var v SessionUpdateNotice
 				if json.Unmarshal(b, &v) != nil {
@@ -17033,6 +20560,13 @@ func (u *SessionUpdate) UnmarshalJSON(b []byte) error {
 				}
 				u.PlanUpdate = &v
 				return nil
+			case "prompt_suggestions_update":
+				var v SessionPromptSuggestionsUpdate
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.PromptSuggestionsUpdate = &v
+				return nil
 			case "session_info_update":
 				var v SessionSessionInfoUpdate
 				if json.Unmarshal(b, &v) != nil {
@@ -17060,6 +20594,13 @@ func (u *SessionUpdate) UnmarshalJSON(b []byte) error {
 					return errors.New("invalid variant payload")
 				}
 				u.SubagentUpdate = &v
+				return nil
+			case "token_usage":
+				var v SessionUpdateTokenUsage
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.TokenUsage = &v
 				return nil
 			case "tool_call":
 				var v SessionUpdateToolCall
@@ -17208,6 +20749,27 @@ func (u *SessionUpdate) UnmarshalJSON(b []byte) error {
 		var v SessionUpdateCompactionSummaryChunk
 		if json.Unmarshal(b, &v) == nil {
 			u.CompactionSummaryChunk = &v
+			return nil
+		}
+	}
+	{
+		var v SessionPromptSuggestionsUpdate
+		if json.Unmarshal(b, &v) == nil {
+			u.PromptSuggestionsUpdate = &v
+			return nil
+		}
+	}
+	{
+		var v SessionCursorUpdate
+		if json.Unmarshal(b, &v) == nil {
+			u.CursorUpdate = &v
+			return nil
+		}
+	}
+	{
+		var v SessionUpdateTokenUsage
+		if json.Unmarshal(b, &v) == nil {
+			u.TokenUsage = &v
 			return nil
 		}
 	}
@@ -17427,6 +20989,42 @@ func (u SessionUpdate) MarshalJSON() ([]byte, error) {
 		m["sessionUpdate"] = "compaction_summary_chunk"
 		return json.Marshal(m)
 	}
+	if u.PromptSuggestionsUpdate != nil {
+		_b, _e := json.Marshal(*u.PromptSuggestionsUpdate)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["sessionUpdate"] = "prompt_suggestions_update"
+		return json.Marshal(m)
+	}
+	if u.CursorUpdate != nil {
+		_b, _e := json.Marshal(*u.CursorUpdate)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["sessionUpdate"] = "cursor_update"
+		return json.Marshal(m)
+	}
+	if u.TokenUsage != nil {
+		_b, _e := json.Marshal(*u.TokenUsage)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["sessionUpdate"] = "token_usage"
+		return json.Marshal(m)
+	}
 	if u.SubagentUpdate != nil {
 		_b, _e := json.Marshal(*u.SubagentUpdate)
 		if _e != nil {
@@ -17519,6 +21117,15 @@ func (u *SessionUpdate) Validate() error {
 	if u.CompactionSummaryChunk != nil {
 		count++
 	}
+	if u.PromptSuggestionsUpdate != nil {
+		count++
+	}
+	if u.CursorUpdate != nil {
+		count++
+	}
+	if u.TokenUsage != nil {
+		count++
+	}
 	if u.SubagentUpdate != nil {
 		count++
 	}
@@ -17578,6 +21185,15 @@ func (u *SessionUpdate) Validate() error {
 	}
 	if u.CompactionSummaryChunk != nil {
 		return u.CompactionSummaryChunk.Validate()
+	}
+	if u.PromptSuggestionsUpdate != nil {
+		return u.PromptSuggestionsUpdate.Validate()
+	}
+	if u.CursorUpdate != nil {
+		return u.CursorUpdate.Validate()
+	}
+	if u.TokenUsage != nil {
+		return u.TokenUsage.Validate()
 	}
 	if u.SubagentUpdate != nil {
 		return u.SubagentUpdate.Validate()
@@ -17704,20 +21320,23 @@ type SetSessionConfigOptionValueId struct {
 }
 
 func (v *SetSessionConfigOptionValueId) UnmarshalJSON(data []byte) error {
-	type Alias SetSessionConfigOptionValueId
-	var quick Alias
-	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		if err := json.Unmarshal(data, &quick); err == nil {
-			*v = SetSessionConfigOptionValueId(quick)
-			return nil
-		}
-	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(data, &object); err != nil {
 		return err
 	}
 	if object == nil {
 		return errors.New("expected an object")
+	}
+	{
+		if raw, ok := object["type"]; ok {
+			var disc string
+			if json.Unmarshal(raw, &disc) == nil {
+				switch disc {
+				case "boolean":
+					return fmt.Errorf("type %q is reserved", disc)
+				}
+			}
+		}
 	}
 	var decoded SetSessionConfigOptionValueId
 	{
@@ -18064,20 +21683,159 @@ func (v *SetSessionModeResponse) Validate() error {
 	return nil
 }
 
-// **UNSTABLE**
+// Request parameters for setting the title of a session.
 //
-// This capability is not part of the spec yet, and may be removed or changed at any point.
+// Only available if the Agent supports the 'sessionCapabilities.title' capability.
 //
+// The Agent doesn't require the session to be active on this connection.
+// If the session does not exist, the
+// [recommended response](https://agentclientprotocol.com/protocol/v1/draft/error#unknown-sessions)
+// is '-32002' (Resource not found) with 'data.sessionId' set to 'params.sessionId'.
+//
+// The Agent returns success only after storing the title. It SHOULD NOT
+// replace the stored title with one it generates.
+//
+// See protocol docs: [Setting a title](https://agentclientprotocol.com/protocol/v1/draft/session-titles#setting-a-title)
+type SetSessionTitleRequest struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the session to rename.
+	SessionId SessionId `json:"sessionId"`
+	// The new title for the session.
+	//
+	// Required and non-null. The Agent MAY normalize the title before storing it, for
+	// example by trimming whitespace or truncating it. A title the Agent doesn't accept,
+	// including one that is empty after normalization, gets '-32602'.
+	Title string `json:"title"`
+}
+
+func (v *SetSessionTitleRequest) UnmarshalJSON(data []byte) error {
+	type Alias SetSessionTitleRequest
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SetSessionTitleRequest(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SetSessionTitleRequest
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["title"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Title, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *SetSessionTitleRequest) Validate() error {
+	if v.Title == "" {
+		return fmt.Errorf("title is required")
+	}
+	return nil
+}
+
+// Response from setting the title of a session.
+//
+// See protocol docs: [Setting a title](https://agentclientprotocol.com/protocol/v1/draft/session-titles#setting-a-title)
+type SetSessionTitleResponse struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The title the Agent stored.
+	//
+	// It differs from the requested title if the Agent normalized it. Clients SHOULD
+	// display this value rather than the one they sent.
+	Title string `json:"title"`
+}
+
+func (v *SetSessionTitleResponse) UnmarshalJSON(data []byte) error {
+	type Alias SetSessionTitleResponse
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = SetSessionTitleResponse(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded SetSessionTitleResponse
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["title"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Title, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *SetSessionTitleResponse) Validate() error {
+	if v.Title == "" {
+		return fmt.Errorf("title is required")
+	}
+	return nil
+}
+
 // Current foreground-work state of a reusable child session.
 //
-// Each update is a whole-object snapshot. Idle does not terminate the child;
-// the parent can message it again, transitioning it back to running.
+// Each update is a whole-object snapshot. Idle does not terminate the child.
+// The parent can message it again, transitioning it back to running.
 // Background activity may still emit other session updates while idle.
 // Foreground work is in progress.
 type StateUpdateRunning struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta  map[string]any `json:"_meta,omitempty"`
 	State string         `json:"state"`
 }
@@ -18126,11 +21884,11 @@ func (v *StateUpdateRunning) Validate() error {
 	return nil
 }
 
-// The child is ready to process another prompt.
+// Foreground work is not in progress. The parent can give the child more work.
 type StateUpdateIdle struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The failure, as a JSON-RPC error object.
 	//
@@ -18140,13 +21898,11 @@ type StateUpdateIdle struct {
 	State string `json:"state"`
 	// Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own.
 	//
-	// Optional. Omitted or 'null' both mean the agent is not reporting a stop reason; a malformed value is treated the same way.
+	// Optional. Omitted or 'null' both mean the agent is not reporting a stop reason.
 	//
-	// See protocol docs: [Current work state](https://agentclientprotocol.com/rfds/subagents#current-work-state)
+	// See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/draft/subagents#work-state)
 	StopReason *string `json:"stopReason,omitempty"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
+	// kandev: Usage preserves the pre-1.39 prompt and idle usage payload still emitted by legacy agents.
 	Usage *Usage `json:"usage,omitempty"`
 	// Extra preserves unevaluated extension properties for round-trip forwarding.
 	Extra map[string]json.RawMessage `json:"-"`
@@ -18211,19 +21967,16 @@ func (v *StateUpdateIdle) UnmarshalJSON(data []byte) error {
 			}
 		}
 	}
-	{
-		raw, ok := object["usage"]
-		if ok {
-			if err := decodeJSONField(raw, &decoded.Usage, true, []byte("")); err != nil {
-				return err
-			}
+	if raw, ok := object["usage"]; ok {
+		if err := json.Unmarshal(raw, &decoded.Usage); err != nil {
+			return err
 		}
+		delete(object, "usage")
 	}
 	delete(object, "_meta")
 	delete(object, "error")
 	delete(object, "state")
 	delete(object, "stopReason")
-	delete(object, "usage")
 	decoded.Extra = object
 	*v = decoded
 	return nil
@@ -18240,7 +21993,7 @@ func (v *StateUpdateIdle) Validate() error {
 type StateUpdateRequiresAction struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta  map[string]any `json:"_meta,omitempty"`
 	State string         `json:"state"`
 }
@@ -18295,7 +22048,7 @@ func (v *StateUpdateRequiresAction) Validate() error {
 type StateUpdateUnknown struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta  map[string]any `json:"_meta,omitempty"`
 	State string         `json:"state"`
 }
@@ -18416,7 +22169,7 @@ func (v *StateUpdateOther) Validate() error {
 type StateUpdate struct {
 	// Foreground work is in progress.
 	Running *StateUpdateRunning `json:"-"`
-	// The child is ready to process another prompt.
+	// Foreground work is not in progress. The parent can give the child more work.
 	Idle *StateUpdateIdle `json:"-"`
 	// Foreground work is blocked on user action.
 	RequiresAction *StateUpdateRequiresAction `json:"-"`
@@ -18876,10 +22629,6 @@ func (v *StringPropertySchema) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Capability marker for exposing reusable child sessions as restricted ACP sessions.
 //
 // Supplying '{}' advertises support for child association and state updates,
@@ -18922,13 +22671,9 @@ func (v *SubagentCapabilities) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Client-initiated session mutations permitted for a specific subagent session.
 //
-// A mutation requires an explicit per-child capability; support for the method
+// A mutation requires an explicit per-child capability. Support for the method
 // on ordinary sessions does not grant support on a child.
 type SubagentSessionCapabilities struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -18936,7 +22681,7 @@ type SubagentSessionCapabilities struct {
 	// these keys.
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Permits the client to cancel this child's current work without ending
-	// the session. Omitted or 'null' means unsupported; an object (including
+	// the session. Omitted or 'null' means unsupported. An object (including
 	// '{}') means supported.
 	Cancel *SessionCancelCapabilities `json:"cancel,omitempty"`
 }
@@ -18978,10 +22723,6 @@ func (v *SubagentSessionCapabilities) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Notification that the enclosing parent session created and owns a child session.
 //
 // Later updates modify the existing association's metadata, not its ownership.
@@ -18991,51 +22732,51 @@ func (v *SubagentSessionCapabilities) UnmarshalJSON(data []byte) error {
 // before any live child traffic or live message naming the child as sender
 // or recipient. Parents may message and reuse an announced child across
 // multiple operations.
-// Child events are delivered automatically on the same connection; no child
+// Child events are delivered automatically on the same connection. No child
 // load, resume, or subscription is needed.
 //
 // Only the subagent session ID is required. Omitted patch fields keep their
-// previous values; 'null' clears them. Clearing capabilities disables child
+// previous values. 'null' clears them. Clearing capabilities disables child
 // mutations. Clearing state leaves current activity unset/unconfirmed: it does
 // not imply idle, stop work, or create an 'unknown' state snapshot. A concrete
 // state replaces the entire previous state object, not the session.
 // The title and description provide the parent's display metadata for the
 // child. They do not replace the content of individual messages or operations.
-// 'cwd' and 'additionalDirectories' report where the Agent placed the child;
-// while unset, each inherits the immediate parent's effective value.
+// 'cwd' and 'additionalDirectories' report where the Agent placed the child.
+// While unset, each inherits the immediate parent's effective value.
 type SubagentUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
-	// Omitted means unchanged; 'null' removes the metadata.
+	// Omitted means unchanged. 'null' removes the metadata.
 	Meta Optional[map[string]any] `json:"_meta,omitempty"`
-	// Additional workspace roots for the child. Each path must be absolute.
+	// Additional workspace roots for the child. Each path MUST be absolute.
 	//
-	// Optional and nullable. Omitted means unchanged; 'null' clears the
+	// Optional and nullable. Omitted means unchanged. 'null' clears the
 	// reported value. While unset, the child inherits its immediate parent's
 	// effective additional directories, independently of 'cwd'. A concrete
-	// array replaces the whole list; '[]' reports no additional directories.
+	// array replaces the whole list. '[]' reports no additional directories.
 	// Clients use these values for the child's root set.
 	AdditionalDirectories Optional[[]string] `json:"additionalDirectories,omitempty"`
 	// Client-initiated session mutations permitted for this subagent session.
 	//
-	// Omitted means unchanged; 'null' clears the capability set and disables
+	// Omitted means unchanged. 'null' clears the capability set and disables
 	// child mutations. If never supplied, no session mutations are permitted.
 	// Read-only operations retain their normal protocol semantics and capability
 	// requirements. A concrete object replaces the whole capability set.
 	Capabilities Optional[SubagentSessionCapabilities] `json:"capabilities,omitempty"`
 	// The child's working directory. Must be an absolute path.
 	//
-	// Optional and nullable. Omitted means unchanged; 'null' clears the
+	// Optional and nullable. Omitted means unchanged. 'null' clears the
 	// reported value. While unset, the child inherits its immediate parent's
 	// effective working directory. Clients use this value for the child's
 	// root set and as the default terminal working directory.
 	Cwd Optional[string] `json:"cwd,omitempty"`
 	// The parent's human-readable description of the child's role or purpose.
 	//
-	// Omitted means unchanged; 'null' clears it. If unset, the Client chooses
+	// Omitted means unchanged. 'null' clears it. If unset, the Client chooses
 	// a fallback presentation. This is current display metadata, not the
 	// history of instructions sent to the child.
 	Description Optional[string] `json:"description,omitempty"`
@@ -19043,14 +22784,14 @@ type SubagentUpdate struct {
 	SessionId SessionId `json:"sessionId"`
 	// Current state snapshot for the child session.
 	//
-	// Omitted means unchanged; 'null' clears the current activity without
+	// Omitted means unchanged. 'null' clears the current activity without
 	// asserting idle or sending an 'unknown' snapshot. A concrete state
 	// replaces the previous state object wholesale. If never supplied, the
 	// current activity is unset/unconfirmed.
 	State Optional[StateUpdate] `json:"state,omitempty"`
 	// The parent's human-readable display title for this child. It need not be unique.
 	//
-	// Omitted means unchanged; 'null' clears it. If unset, the Client chooses
+	// Omitted means unchanged. 'null' clears it. If unset, the Client chooses
 	// a fallback presentation.
 	Title Optional[string] `json:"title,omitempty"`
 }
@@ -19145,17 +22886,12 @@ func (v *SubagentUpdate) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Client-provided system-level instructions for a session.
 //
 // Clients MUST only send this when the Agent advertises
 // 'sessionCapabilities.systemPrompt'. Agents that cannot apply it, for example
 // because of an unadvertised mode or an unsupported content block type, MUST
-// return an error instead of creating, loading, resuming, or forking the
-// session.
+// return an error instead of creating, loading, or resuming the session.
 type SystemPrompt struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -19169,13 +22905,14 @@ type SystemPrompt struct {
 	// Clients MUST NOT send other content block types until a future
 	// capability allows them, and Agents MUST return an error for content
 	// blocks they do not support.
+	//
+	// Clients MUST NOT send an empty array. Agents MAY reject one with
+	// '-32602' without creating, loading, or resuming the session.
 	Content []ContentBlock `json:"content"`
 	// How the Agent combines 'content' with its own instructions.
 	//
-	// Required on the wire, so every request states its mode. In Rust,
-	// Unknown
-	// values are preserved; Agents MUST return an error
-	// for modes they do not support.
+	// Required. Agents MUST return an error for a mode they do not support rather than
+	// treating it as 'append' or 'override'.
 	Mode SystemPromptMode `json:"mode"`
 }
 
@@ -19224,10 +22961,6 @@ func (v *SystemPrompt) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // How the Agent combines a client-provided system prompt with its own instructions.
 //
 // Unknown modes are preserved so they can be stored,
@@ -19242,7 +22975,7 @@ const (
 
 // Embed a terminal created with 'terminal/create' by its id.
 //
-// The terminal must be added before calling 'terminal/release'.
+// The terminal MUST be added before calling 'terminal/release'.
 //
 // See protocol docs: [Terminal](https://agentclientprotocol.com/protocol/v1/draft/terminals)
 type Terminal struct {
@@ -19673,6 +23406,104 @@ func (v *TitledMultiSelectItems) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Reports the tokens that a completed model call used.
+//
+// Each update reports new usage. Agents MUST NOT report the same tokens in more than
+// one update, and MUST NOT include estimates. Agents SHOULD send one update for each
+// model call. An Agent that only knows the combined usage of several calls MAY report
+// them in one update.
+//
+// An Agent reports a model call on the session that made it. A child session's calls
+// are sent with the child's 'sessionId' and are not repeated on its parent.
+//
+// This update is not part of the conversation history. Agents SHOULD NOT send it
+// again when 'session/load' replays the conversation.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.tokenUsage' Client capability.
+//
+// See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
+type TokenUsage struct {
+	// The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The model that processed these tokens. An update that has a 'model' covers calls
+	// to that model only.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting the
+	// model. Agents SHOULD send it when they know which model processed the tokens.
+	//
+	// Agents SHOULD send the identifier used for the call, such as the provider's model
+	// ID. A display name or an alias is not that identifier. Clients use 'model' as a
+	// label and do not parse it.
+	Model *string `json:"model,omitempty"`
+	// The token counts that this update reports.
+	Usage Usage `json:"usage"`
+}
+
+func (v *TokenUsage) UnmarshalJSON(data []byte) error {
+	type Alias TokenUsage
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = TokenUsage(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded TokenUsage
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["model"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Model, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["usage"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Usage, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Client support for 'token_usage' session updates.
+//
+// Agents MUST only send 'token_usage' to a Client that advertised this capability.
+//
+// See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
+type TokenUsageCapabilities struct{}
+
 // Represents a tool call that the language model has requested.
 //
 // Tool calls are actions that the agent executes on behalf of the language model,
@@ -19973,7 +23804,7 @@ func (v *ToolCallContentDiff) Validate() error {
 
 // Embed a terminal created with 'terminal/create' by its id.
 //
-// The terminal must be added before calling 'terminal/release'.
+// The terminal MUST be added before calling 'terminal/release'.
 //
 // See protocol docs: [Terminal](https://agentclientprotocol.com/protocol/v1/draft/terminals)
 type ToolCallContentTerminal struct {
@@ -20043,6 +23874,79 @@ func (v *ToolCallContentTerminal) Validate() error {
 	return nil
 }
 
+// A display-only reference to another session, such as a subagent.
+//
+// Agents send it only when the Client advertised the 'subagents' Client
+// capability.
+//
+// See protocol docs: [Sessions](https://agentclientprotocol.com/protocol/v1/draft/tool-calls#sessions)
+type ToolCallContentSession struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The referenced session.
+	SessionId SessionId `json:"sessionId"`
+	Type      string    `json:"type"`
+}
+
+func (v *ToolCallContentSession) UnmarshalJSON(data []byte) error {
+	type Alias ToolCallContentSession
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = ToolCallContentSession(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded ToolCallContentSession
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *ToolCallContentSession) Validate() error {
+	if v.SessionId == "" {
+		return fmt.Errorf("sessionId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
 type ToolCallContent struct {
 	// Standard content block (text, images, resources).
 	Content *ToolCallContentContent `json:"-"`
@@ -20050,11 +23954,18 @@ type ToolCallContent struct {
 	Diff *ToolCallContentDiff `json:"-"`
 	// Embed a terminal created with 'terminal/create' by its id.
 	//
-	// The terminal must be added before calling 'terminal/release'.
+	// The terminal MUST be added before calling 'terminal/release'.
 	//
 	// See protocol docs: [Terminal](https://agentclientprotocol.com/protocol/v1/draft/terminals)
-	Terminal        *ToolCallContentTerminal `json:"-"`
-	validationError string                   `json:"-"`
+	Terminal *ToolCallContentTerminal `json:"-"`
+	// A display-only reference to another session, such as a subagent.
+	//
+	// Agents send it only when the Client advertised the 'subagents' Client
+	// capability.
+	//
+	// See protocol docs: [Sessions](https://agentclientprotocol.com/protocol/v1/draft/tool-calls#sessions)
+	Session         *ToolCallContentSession `json:"-"`
+	validationError string                  `json:"-"`
 }
 
 func (u *ToolCallContent) UnmarshalJSON(b []byte) error {
@@ -20080,6 +23991,13 @@ func (u *ToolCallContent) UnmarshalJSON(b []byte) error {
 					return errors.New("invalid variant payload")
 				}
 				u.Diff = &v
+				return nil
+			case "session":
+				var v ToolCallContentSession
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.Session = &v
 				return nil
 			case "terminal":
 				var v ToolCallContentTerminal
@@ -20116,6 +24034,13 @@ func (u *ToolCallContent) UnmarshalJSON(b []byte) error {
 		var v ToolCallContentTerminal
 		if json.Unmarshal(b, &v) == nil {
 			u.Terminal = &v
+			return nil
+		}
+	}
+	{
+		var v ToolCallContentSession
+		if json.Unmarshal(b, &v) == nil {
+			u.Session = &v
 			return nil
 		}
 	}
@@ -20158,6 +24083,18 @@ func (u ToolCallContent) MarshalJSON() ([]byte, error) {
 		m["type"] = "terminal"
 		return json.Marshal(m)
 	}
+	if u.Session != nil {
+		_b, _e := json.Marshal(*u.Session)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "session"
+		return json.Marshal(m)
+	}
 	return []byte{}, nil
 }
 
@@ -20175,6 +24112,9 @@ func (u *ToolCallContent) Validate() error {
 	if u.Terminal != nil {
 		count++
 	}
+	if u.Session != nil {
+		count++
+	}
 	if count != 1 {
 		return errors.New("ToolCallContent must have exactly one variant set")
 	}
@@ -20186,6 +24126,9 @@ func (u *ToolCallContent) Validate() error {
 	}
 	if u.Terminal != nil {
 		return u.Terminal.Validate()
+	}
+	if u.Session != nil {
+		return u.Session.Validate()
 	}
 	return nil
 }
@@ -20430,10 +24373,6 @@ const (
 	ToolKindOther      ToolKind = "other"
 )
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // The Agent cannot currently determine foreground activity.
 //
 // Report this when activity becomes unobservable, not merely because the child
@@ -20442,11 +24381,14 @@ const (
 // snapshot normally.
 //
 // This is not a task outcome or session closure. It does not cancel work, resolve
-// pending requests, or revoke capabilities; capabilities are updated separately.
+// pending requests, or revoke capabilities. If a control is no longer available,
+// the Agent updates the capabilities explicitly. Unfinished tool calls and
+// terminals stay as last reported. The Agent does not invent a final status
+// for them, and Clients do not present them as confirmed live activity.
 type UnknownStateUpdate struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
@@ -20538,6 +24480,117 @@ func (v *UnstableAnnotations) UnmarshalJSON(data []byte) error {
 		}
 	}
 	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Request parameters for archiving a session.
+//
+// Only available if the Agent supports the 'sessionCapabilities.archive' capability.
+//
+// Archiving hides the session from default 'session/list' results. It keeps the session ID
+// and saved history. If the session is active, the Agent MUST cancel any ongoing work and
+// free the session's resources as if 'session/close' had been called, then archive it.
+// Archiving an archived session succeeds. A session that does not exist gets '-32002'.
+type UnstableArchiveSessionRequest struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the session to archive.
+	SessionId UnstableSessionId `json:"sessionId"`
+}
+
+func (v *UnstableArchiveSessionRequest) UnmarshalJSON(data []byte) error {
+	type Alias UnstableArchiveSessionRequest
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableArchiveSessionRequest(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableArchiveSessionRequest
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableArchiveSessionRequest) Validate() error {
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Response from archiving a session.
+type UnstableArchiveSessionResponse struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *UnstableArchiveSessionResponse) UnmarshalJSON(data []byte) error {
+	type Alias UnstableArchiveSessionResponse
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableArchiveSessionResponse(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableArchiveSessionResponse
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableArchiveSessionResponse) Validate() error {
 	return nil
 }
 
@@ -20681,16 +24734,13 @@ func (v *UnstableBlobResourceContents) UnmarshalJSON(data []byte) error {
 
 // Content blocks represent displayable information in the Agent Client Protocol.
 //
-// They provide a structured way to handle various types of user-facing content—whether
-// it's text from language models, images for analysis, or embedded resources for context.
-//
 // Content blocks appear in:
 // - User prompts sent via 'session/prompt'
 // - Language model output streamed through 'session/update' notifications
 // - Progress updates and results from tool calls
 //
-// This structure is compatible with the Model Context Protocol (MCP), enabling
-// agents to seamlessly forward content from MCP tool outputs without transformation.
+// This structure is compatible with the Model Context Protocol (MCP), so agents can
+// forward content from MCP tool outputs without transformation.
 //
 // See protocol docs: [Content](https://agentclientprotocol.com/protocol/v1/draft/content)
 // Text content. May be plain text or formatted with Markdown.
@@ -21413,6 +25463,18 @@ func (u *UnstableContentBlock) Validate() error {
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
+// Unique identifier for a session cursor within a session.
+//
+// The Agent generates it, and it is never reused for another position in the
+// session. Clients MUST NOT parse, change, or construct it.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type UnstableCursorId string
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
 // Request parameters for 'providers/disable'.
 type UnstableDisableProviderRequest struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -21767,12 +25829,15 @@ func (v *UnstableEnvVariable) UnmarshalJSON(data []byte) error {
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
-// Request parameters for forking an existing session.
+// Parameters for [forking a session](https://agentclientprotocol.com/protocol/v1/draft/session-fork)
+// with an Agent that advertises 'sessionCapabilities.fork'.
 //
-// Creates a new session based on the context of an existing one, allowing
-// operations like generating summaries without affecting the original session's history.
+// The new session starts with all of the source session's history before the
+// fork point and nothing after it.
 //
-// Only available if the Agent supports the 'session.fork' capability.
+// Forking leaves the source session and its cursors unchanged. The new
+// session does not inherit those cursors. If the same 'cursorId' appears
+// in both sessions, it identifies a separate cursor in each.
 type UnstableForkSessionRequest struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -21780,25 +25845,61 @@ type UnstableForkSessionRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the forked
 	// session.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
-	// The working directory for this session. Must be an absolute path.
-	Cwd string `json:"cwd"`
-	// List of MCP servers to connect to for this session.
-	McpServers []UnstableMcpServer `json:"mcpServers,omitempty"`
-	// The ID of the session to fork.
-	SessionId UnstableSessionId `json:"sessionId"`
+	// Initial values for the forked session's configuration options.
+	//
+	// Clients MUST NOT send 'configOptions' unless the Agent advertises
+	// 'sessionCapabilities.options'. When they include the field, they MUST send an
+	// array. Omit it or send '[]' to use the configuration the fork would otherwise start
+	// with.
+	//
+	// The Agent applies the entries in order to the fork's starting configuration, as if
+	// the Client had called 'session/set_config_option' once per entry after setup.
+	//
+	// The Agent MUST reject the request with '-32602' (Invalid params) if an entry does not
+	// match the schema or two entries have the same 'configId'. It MUST ignore an entry if
+	// the 'configId' is unknown, the 'type' does not match the option, or the option does
+	// not accept the value at that point.
+	//
+	// The Agent MUST return the values the session actually has in 'configOptions' in the
+	// response. It SHOULD NOT send 'config_option_update' notifications for these entries.
+	// It SHOULD NOT send other 'session/update' notifications caused by these entries
+	// before it responds.
+	ConfigOptions []UnstableInitialSessionConfigOption `json:"configOptions,omitempty"`
 	// **UNSTABLE**
 	//
 	// This capability is not part of the spec yet, and may be removed or changed at any point.
 	//
+	// The ID of the cursor that marks the fork point. The fork point stays
+	// fixed as the source session continues.
+	//
+	// Optional. Omitted and 'null' are equivalent. The Agent MUST NOT reject
+	// a request solely because it has no 'cursorId'.
+	//
+	// Without a 'cursorId', the Agent chooses the fork point and SHOULD use
+	// the latest available position. When no work is running, this is the
+	// end of the history the Agent holds for the source session.
+	//
+	// Clients SHOULD send a 'cursorId' when they have a cursor that advertises
+	// 'capabilities.fork' for the position they want.
+	// Clients MUST only send the ID of a cursor that the Agent announced on the
+	// source session and that currently advertises 'capabilities.fork'. The Agent
+	// rejects any other ID with '-32602' (Invalid params).
+	CursorId *UnstableCursorId `json:"cursorId,omitempty"`
+	// The working directory for this session. Must be an absolute path.
+	Cwd string `json:"cwd"`
+	// List of MCP servers to connect to for this session.
+	McpServers []UnstableMcpServer `json:"mcpServers,omitempty"`
+	// The ID of the source session.
+	SessionId UnstableSessionId `json:"sessionId"`
 	// System-level instructions for the forked session.
 	//
-	// Optional. Omitted and 'null' are equivalent; the Agent may then keep a
+	// Optional. Omitted and 'null' are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the source session or use its default
 	// instructions. Clients MUST only send this when the Agent advertises
 	// 'sessionCapabilities.systemPrompt', and SHOULD send the same value they used
@@ -21831,6 +25932,26 @@ func (v *UnstableForkSessionRequest) UnmarshalJSON(data []byte) error {
 		}
 		if ok {
 			if err := decodeJSONField(raw, &decoded.AdditionalDirectories, false, []byte("[]")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configOptions"]
+		if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			raw = []byte("[]")
+			ok = true
+		}
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ConfigOptions, false, []byte("[]")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["cursorId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CursorId, false, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -21886,7 +26007,11 @@ func (v *UnstableForkSessionRequest) Validate() error {
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
-// Response from forking an existing session.
+// Result of 'session/fork'. The new session is active on this connection.
+//
+// The response does not include the copied history. If the Agent supports
+// 'loadSession', the Client can call 'session/load' with the new session's ID
+// to replay that history.
 type UnstableForkSessionResponse struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -21900,7 +26025,7 @@ type UnstableForkSessionResponse struct {
 	//
 	// See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/draft/session-modes)
 	Modes *UnstableSessionModeState `json:"modes,omitempty"`
-	// Unique identifier for the newly created forked session.
+	// The ID of the new session.
 	SessionId UnstableSessionId `json:"sessionId"`
 	// kandev: LegacyModels accepts the pre-v0.13.5 models payload still emitted by legacy agents.
 	LegacyModels *LegacyModels `json:"models,omitempty"`
@@ -22099,6 +26224,308 @@ func (v *UnstableImageContent) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// An initial value for a config option, sent in 'configOptions' on a session setup request.
+//
+// An entry has the parameters of 'session/set_config_option' without 'sessionId'. The Agent
+// MUST ignore an entry with an unknown 'configId', a 'type' that does not match the option,
+// or a value that is not allowed. Unlike 'session/set_config_option', it does not reject the
+// request.
+//
+// Clients MUST NOT send 'type: "boolean"' entries unless they advertised
+// 'clientCapabilities.session.configOptions.boolean'.
+//
+// See protocol docs: [Initial values](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#initial-values)
+// A boolean value ('type: "boolean"').
+type UnstableInitialSessionConfigOptionBoolean struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the configuration option to set.
+	ConfigId SessionConfigId `json:"configId"`
+	Type     string          `json:"type"`
+	// The boolean value.
+	Value bool `json:"value"`
+}
+
+func (v *UnstableInitialSessionConfigOptionBoolean) UnmarshalJSON(data []byte) error {
+	type Alias UnstableInitialSessionConfigOptionBoolean
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableInitialSessionConfigOptionBoolean(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableInitialSessionConfigOptionBoolean
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ConfigId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["type"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Type, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["value"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Value, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableInitialSessionConfigOptionBoolean) Validate() error {
+	if v.ConfigId == "" {
+		return fmt.Errorf("configId is required")
+	}
+	if v.Type == "" {
+		return fmt.Errorf("type is required")
+	}
+	return nil
+}
+
+// A 'SessionConfigValueId' string value.
+//
+// This is the default when 'type' is absent on the wire. Unknown 'type'
+// values with string payloads also gracefully deserialize into this
+// variant.
+type UnstableInitialSessionConfigOptionValueId struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the configuration option to set.
+	ConfigId SessionConfigId `json:"configId"`
+	// The value ID.
+	Value SessionConfigValueId `json:"value"`
+}
+
+func (v *UnstableInitialSessionConfigOptionValueId) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	{
+		if raw, ok := object["type"]; ok {
+			var disc string
+			if json.Unmarshal(raw, &disc) == nil {
+				switch disc {
+				case "boolean":
+					return fmt.Errorf("type %q is reserved", disc)
+				}
+			}
+		}
+	}
+	var decoded UnstableInitialSessionConfigOptionValueId
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["configId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ConfigId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["value"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Value, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableInitialSessionConfigOptionValueId) Validate() error {
+	if v.ConfigId == "" {
+		return fmt.Errorf("configId is required")
+	}
+	if v.Value == "" {
+		return fmt.Errorf("value is required")
+	}
+	return nil
+}
+
+type UnstableInitialSessionConfigOption struct {
+	// A boolean value ('type: "boolean"').
+	Boolean *UnstableInitialSessionConfigOptionBoolean `json:"-"`
+	// A 'SessionConfigValueId' string value.
+	//
+	// This is the default when 'type' is absent on the wire. Unknown 'type'
+	// values with string payloads also gracefully deserialize into this
+	// variant.
+	ValueId         *UnstableInitialSessionConfigOptionValueId `json:"-"`
+	validationError string                                     `json:"-"`
+}
+
+func (u *UnstableInitialSessionConfigOption) UnmarshalJSON(b []byte) error {
+	*u = UnstableInitialSessionConfigOption{}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err == nil {
+		{
+			var disc string
+			if v, ok := m["type"]; ok {
+				json.Unmarshal(v, &disc)
+			}
+			switch disc {
+			case "boolean":
+				var v UnstableInitialSessionConfigOptionBoolean
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.Boolean = &v
+				return nil
+			}
+		}
+		{
+			var matchedVariant int = -1
+			var matchCount int
+			{
+				var match bool = true
+				if _, ok := m["configId"]; !ok {
+					match = false
+				}
+				if _, ok := m["value"]; !ok {
+					match = false
+				}
+				if match {
+					matchCount++
+					matchedVariant = 0
+				}
+			}
+			if matchCount > 1 {
+				u.validationError = "UnstableInitialSessionConfigOption matches multiple union variants"
+				return nil
+			}
+			switch matchedVariant {
+			case 0:
+				var v UnstableInitialSessionConfigOptionValueId
+				if json.Unmarshal(b, &v) != nil {
+					return errors.New("invalid variant payload")
+				}
+				u.ValueId = &v
+				return nil
+			}
+			u.validationError = "UnstableInitialSessionConfigOption does not match a union variant"
+			return nil
+		}
+	} else {
+		if _, ok := err.(*json.UnmarshalTypeError); !ok {
+			return err
+		}
+	}
+	var arr []map[string]json.RawMessage
+	if json.Unmarshal(b, &arr) == nil {
+	}
+	{
+		var v UnstableInitialSessionConfigOptionBoolean
+		if json.Unmarshal(b, &v) == nil {
+			u.Boolean = &v
+			return nil
+		}
+	}
+	{
+		var v UnstableInitialSessionConfigOptionValueId
+		if json.Unmarshal(b, &v) == nil {
+			u.ValueId = &v
+			return nil
+		}
+	}
+	return errors.New("no matching variant for union")
+}
+func (u UnstableInitialSessionConfigOption) MarshalJSON() ([]byte, error) {
+	if u.Boolean != nil {
+		_b, _e := json.Marshal(*u.Boolean)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		m["type"] = "boolean"
+		return json.Marshal(m)
+	}
+	if u.ValueId != nil {
+		_b, _e := json.Marshal(*u.ValueId)
+		if _e != nil {
+			return []byte{}, _e
+		}
+		var m map[string]any
+		if json.Unmarshal(_b, &m) != nil {
+			return []byte{}, errors.New("invalid variant payload")
+		}
+		return json.Marshal(m)
+	}
+	return []byte{}, nil
+}
+
+func (u *UnstableInitialSessionConfigOption) Validate() error {
+	if u.validationError != "" {
+		return errors.New(u.validationError)
+	}
+	var count int
+	if u.Boolean != nil {
+		count++
+	}
+	if u.ValueId != nil {
+		count++
+	}
+	if count != 1 {
+		return errors.New("UnstableInitialSessionConfigOption must have exactly one variant set")
+	}
+	if u.Boolean != nil {
+		return u.Boolean.Validate()
+	}
+	if u.ValueId != nil {
+		return u.ValueId.Validate()
+	}
+	return nil
+}
+
 // **UNSTABLE**
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
@@ -22230,12 +26657,12 @@ const (
 //
 // An inner MCP error, distinct from an outer ACP binding or runtime error.
 //
-// 'code' and 'message' are required and non-null. 'data' is optional;
-// explicit 'null' is preserved separately from an omitted key.
+// 'code' and 'message' are required and non-null. 'data' is optional.
+// Explicit 'null' is preserved separately from an omitted key.
 type UnstableMcpError struct {
-	// Inner MCP error code; never an ACP error code.
+	// Inner MCP error code. Never an ACP error code.
 	Code int `json:"code"`
-	// Optional error data; explicit null is retained.
+	// Optional error data. Explicit null is retained.
 	Data any `json:"data,omitempty"`
 	// Inner MCP error message.
 	Message string                     `json:"message"`
@@ -22325,7 +26752,7 @@ type UnstableMcpRequestId string
 // See protocol docs: [MCP Servers](https://agentclientprotocol.com/protocol/v1/draft/session-setup#mcp-servers)
 // HTTP transport configuration
 //
-// Only available when the Agent capabilities indicate 'mcp_capabilities.http' is 'true'.
+// Only available when the Agent capabilities indicate 'mcpCapabilities.http' is 'true'.
 type UnstableMcpServerHttpInline struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -22417,7 +26844,7 @@ func (v *UnstableMcpServerHttpInline) Validate() error {
 
 // SSE transport configuration
 //
-// Only available when the Agent capabilities indicate 'mcp_capabilities.sse' is 'true'.
+// Only available when the Agent capabilities indicate 'mcpCapabilities.sse' is 'true'.
 type UnstableMcpServerSseInline struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -22513,7 +26940,7 @@ func (v *UnstableMcpServerSseInline) Validate() error {
 //
 // # ACP transport configuration
 //
-// Only available when the Agent capabilities indicate 'mcp_capabilities.acp' is 'true'.
+// Only available when the Agent capabilities indicate 'mcpCapabilities.acp' is 'true'.
 // The MCP server is provided by an ACP component and communicates over the ACP channel.
 type UnstableMcpServerAcpInline struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -22601,11 +27028,11 @@ func (v *UnstableMcpServerAcpInline) Validate() error {
 type UnstableMcpServer struct {
 	// HTTP transport configuration
 	//
-	// Only available when the Agent capabilities indicate 'mcp_capabilities.http' is 'true'.
+	// Only available when the Agent capabilities indicate 'mcpCapabilities.http' is 'true'.
 	Http *UnstableMcpServerHttpInline `json:"-"`
 	// SSE transport configuration
 	//
-	// Only available when the Agent capabilities indicate 'mcp_capabilities.sse' is 'true'.
+	// Only available when the Agent capabilities indicate 'mcpCapabilities.sse' is 'true'.
 	Sse *UnstableMcpServerSseInline `json:"-"`
 	// **UNSTABLE**
 	//
@@ -22613,7 +27040,7 @@ type UnstableMcpServer struct {
 	//
 	// # ACP transport configuration
 	//
-	// Only available when the Agent capabilities indicate 'mcp_capabilities.acp' is 'true'.
+	// Only available when the Agent capabilities indicate 'mcpCapabilities.acp' is 'true'.
 	// The MCP server is provided by an ACP component and communicates over the ACP channel.
 	Acp *UnstableMcpServerAcpInline `json:"-"`
 	// Stdio transport configuration
@@ -23110,7 +27537,7 @@ func (v *UnstableMcpServerStdio) UnmarshalJSON(data []byte) error {
 // Notification parameters for 'mcp/message'.
 //
 // Sent by the provider to the consumer for an active request (including
-// subscription acknowledgements and updates); the outer envelope has no 'id'.
+// subscription acknowledgements and updates). The outer envelope has no 'id'.
 type UnstableMessageMcpNotification struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -23195,6 +27622,14 @@ func (v *UnstableMessageMcpNotification) Validate() error {
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
 // Request parameters for 'mcp/message'.
+//
+// 'sessionId' and 'toolCallId' name the session and tool call the request was
+// sent for. Both are optional. The provider can use 'sessionId' to choose
+// which session the request runs for, and 'toolCallId' to show the request
+// with the tool call that the Agent reports. Neither field grants
+// permission to run the request.
+//
+// See RFD: [MCP-over-ACP](https://agentclientprotocol.com/rfds/mcp-over-acp#session-and-tool-call-attribution)
 type UnstableMessageMcpRequest struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -23212,6 +27647,23 @@ type UnstableMessageMcpRequest struct {
 	RequestId UnstableMcpRequestId `json:"requestId"`
 	// The declared ACP MCP server receiving this request.
 	ServerId UnstableMcpServerAcpId `json:"serverId"`
+	// The session whose work caused this request. It is the 'sessionId' the
+	// Agent uses on 'session/update' for that work. For a child session's work,
+	// that is the child's ID.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent supplied
+	// no session. The Agent SHOULD include it when it knows the session, and
+	// MUST NOT send another session's ID when it does not. A provider that
+	// needs the session to run the request MAY reject a request without it.
+	SessionId *UnstableSessionId `json:"sessionId,omitempty"`
+	// The tool call in that session that this request is part of. It is the
+	// 'toolCallId' the Agent uses to report the call in 'session/update'. The
+	// Agent SHOULD report the tool call before it sends the request.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent supplied
+	// no tool call. The Agent MUST NOT send it without 'sessionId'. More than
+	// one request can name the same tool call.
+	ToolCallId *ToolCallId `json:"toolCallId,omitempty"`
 }
 
 func (v *UnstableMessageMcpRequest) UnmarshalJSON(data []byte) error {
@@ -23263,6 +27715,22 @@ func (v *UnstableMessageMcpRequest) UnmarshalJSON(data []byte) error {
 			}
 		}
 	}
+	{
+		raw, ok := object["sessionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["toolCallId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ToolCallId, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
 	*v = decoded
 	return nil
 }
@@ -23280,10 +27748,10 @@ func (v *UnstableMessageMcpRequest) Validate() error {
 // inner MCP outcome: an opaque result (including JSON null), or an MCP error.
 // Outer ACP errors are reserved for binding and runtime failures.
 //
-// Both branches require their carrier key. An error must be a non-null object.
-// Unknown outer fields are ignored; inner result and error fields are preserved.
-// Carrier '_meta' is optional; null or invalid values are treated as absent.
-// Senders must include exactly one outcome; receivers prefer 'result' if both are present.
+// Both branches require their carrier key. An error MUST be a non-null object.
+// Unknown outer fields are ignored. Inner result and error fields are preserved.
+// Carrier '_meta' is optional. Omitted and 'null' are equivalent.
+// Senders MUST include exactly one outcome.
 // An opaque inner MCP result.
 type UnstableMessageMcpResult struct {
 	// Optional ACP carrier metadata.
@@ -23560,7 +28028,7 @@ type UnstableProviderInfo struct {
 	// Provider identifier, for example "main" or "openai".
 	ProviderId UnstableProviderId `json:"providerId"`
 	// Whether this provider is mandatory and cannot be disabled via 'providers/disable'.
-	// If true, clients must not call 'providers/disable' for this provider ID.
+	// If true, clients MUST NOT call 'providers/disable' for this provider ID.
 	Required bool `json:"required"`
 	// Supported protocol types for this provider.
 	Supported []UnstableLlmProtocol `json:"supported"`
@@ -23617,6 +28085,512 @@ func (v *UnstableProviderInfo) UnmarshalJSON(data []byte) error {
 		}
 	}
 	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// One measurement of a quota pool, such as a 5-hour window, a weekly window, a balance,
+// or a spend cap.
+//
+// Every value is optional. Agents report what their provider reports, and MUST NOT make
+// up a value that the provider did not report.
+type UnstableQuotaMeter struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Human-readable name for the meter, suitable for display on its own as plain text,
+	// for example '5-hour limit'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no label is reported.
+	Label *string `json:"label,omitempty"`
+	// Size of the limit, in 'unit'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no limit is reported.
+	// Neither means that the meter is unlimited.
+	Limit *float64 `json:"limit,omitempty"`
+	// Identifies the meter. Unique within its pool.
+	//
+	// The Agent chooses the value and keeps it stable, as it does for the pool
+	// identifier. Clients do not interpret it.
+	MeterId UnstableQuotaMeterId `json:"meterId"`
+	// Amount left, in 'unit', for example a balance.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no remaining amount is reported.
+	Remaining *float64 `json:"remaining,omitempty"`
+	// RFC 3339 timestamp of when the window or period resets.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no reset time is reported.
+	ResetsAt *string `json:"resetsAt,omitempty"`
+	// How close the meter is to its limit, as judged by the Agent or its provider.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no status is reported.
+	Status *UnstableQuotaMeterStatus `json:"status,omitempty"`
+	// Unit of 'used', 'limit', and 'remaining': an ISO 4217 currency code (three uppercase
+	// letters, such as 'USD'), or another unit in lowercase, such as 'requests', 'tokens',
+	// or 'credits'. A currency amount is in the currency's main unit, for example '12.5'
+	// with 'USD'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the provider did not report a
+	// unit. Agents MUST NOT guess a unit that the provider did not report.
+	Unit *string `json:"unit,omitempty"`
+	// Amount used in the current window or period, in 'unit'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no used amount is reported.
+	Used *float64 `json:"used,omitempty"`
+	// Percentage of the limit that is used, from 0 to 100. The value can be above 100
+	// when the provider reports usage over the limit.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no percentage is reported.
+	UsedPercent *float64 `json:"usedPercent,omitempty"`
+	// Length of the window or period as an ISO 8601 duration, such as 'PT5H', 'P7D', or
+	// 'P1M'. Agents SHOULD send it whenever the provider reports the length.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no length is reported.
+	Window *string `json:"window,omitempty"`
+}
+
+func (v *UnstableQuotaMeter) UnmarshalJSON(data []byte) error {
+	type Alias UnstableQuotaMeter
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableQuotaMeter(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableQuotaMeter
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["label"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Label, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["limit"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Limit, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["meterId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.MeterId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["remaining"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Remaining, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["resetsAt"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.ResetsAt, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["status"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Status, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["unit"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Unit, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["used"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Used, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["usedPercent"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.UsedPercent, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["window"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Window, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Typed identifier of a quota meter. It is unique within its pool.
+type UnstableQuotaMeterId string
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// How close a quota meter is to its limit.
+type UnstableQuotaMeterStatus string
+
+const (
+	UnstableQuotaMeterStatusOk       UnstableQuotaMeterStatus = "ok"
+	UnstableQuotaMeterStatusWarning  UnstableQuotaMeterStatus = "warning"
+	UnstableQuotaMeterStatusExceeded UnstableQuotaMeterStatus = "exceeded"
+)
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// An allowance that usage counts against, such as a plan allowance, a per-model
+// allowance, a credit balance, or a budget for extra usage.
+type UnstableQuotaPool struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Short plain-text description shown with the label, for example the reason the pool
+	// is unavailable.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no description is reported.
+	Description *string `json:"description,omitempty"`
+	// Human-readable name for the pool, suitable for display on its own as plain text,
+	// for example 'Plan usage'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no label is reported.
+	Label *string `json:"label,omitempty"`
+	// The measurements of this pool, in display order.
+	//
+	// Required. The list can be empty, for example for a pool that is not enabled.
+	Meters []UnstableQuotaMeter `json:"meters"`
+	// Identifies the pool. Unique within the snapshot.
+	//
+	// The Agent chooses the value and SHOULD keep it the same across snapshots and
+	// connections. Clients do not interpret it.
+	PoolId UnstableQuotaPoolId `json:"poolId"`
+	// Whether the pool can be used now.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent does not know.
+	// Clients MUST treat values they do not recognize as 'unavailable'.
+	State *UnstableQuotaPoolState `json:"state,omitempty"`
+	// Absolute URL of a page where the user can see the pool's usage or manage its limits,
+	// for example the provider's usage settings.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean no page is reported.
+	Url *string `json:"url,omitempty"`
+}
+
+func (v *UnstableQuotaPool) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableQuotaPool
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["description"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Description, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["label"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Label, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["meters"]
+		if ok {
+			value, err := decodeJSONArray[UnstableQuotaMeter](raw)
+			if err == nil {
+				decoded.Meters = value
+			}
+		}
+	}
+	{
+		raw, ok := object["poolId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.PoolId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["state"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.State, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["url"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Url, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Typed identifier of a quota pool.
+type UnstableQuotaPoolId string
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Whether a quota pool can be used.
+type UnstableQuotaPoolState string
+
+const (
+	UnstableQuotaPoolStateAvailable   UnstableQuotaPoolState = "available"
+	UnstableQuotaPoolStateExhausted   UnstableQuotaPoolState = "exhausted"
+	UnstableQuotaPoolStateUnavailable UnstableQuotaPoolState = "unavailable"
+)
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Request parameters for the 'quota/status' method.
+//
+// Asks the Agent for a snapshot of every quota pool it knows about for the accounts it
+// uses. The request names no session, so Clients can send it at any time after
+// 'initialize'.
+type UnstableQuotaStatusRequest struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *UnstableQuotaStatusRequest) UnmarshalJSON(data []byte) error {
+	type Alias UnstableQuotaStatusRequest
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableQuotaStatusRequest(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableQuotaStatusRequest
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableQuotaStatusRequest) Validate() error {
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Response to the 'quota/status' method.
+//
+// A snapshot of the quota of the accounts the Agent uses. It replaces the snapshot the
+// Client holds.
+type UnstableQuotaStatusResponse struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Every quota pool the Agent knows about, in display order.
+	//
+	// Required. An empty list means the Agent has no quota data for the accounts it uses.
+	Pools []UnstableQuotaPool `json:"pools"`
+}
+
+func (v *UnstableQuotaStatusResponse) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableQuotaStatusResponse
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["pools"]
+		if ok {
+			value, err := decodeJSONArray[UnstableQuotaPool](raw)
+			if err == nil {
+				decoded.Pools = value
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableQuotaStatusResponse) Validate() error {
+	if v.Pools == nil {
+		return fmt.Errorf("pools is required")
+	}
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Notification the Agent sends when its quota data changes.
+//
+// Each notification has the same fields as a 'quota/status' result. It is a
+// complete snapshot that replaces the quota data the Client holds for the
+// whole connection.
+//
+// Agents that advertise 'quota' MAY send 'quota/status_update' at any time
+// after 'initialize'.
+//
+// The Agent SHOULD NOT send 'quota/status_update' if it would repeat the
+// previous quota snapshot. The previous snapshot is the 'quota/status'
+// result or 'quota/status_update' notification the Agent sent most recently
+// on the same connection.
+type UnstableQuotaStatusUpdateNotification struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Every quota pool the Agent knows about, in display order.
+	//
+	// Required. An empty list means the Agent has no quota data for the accounts it uses.
+	Pools []UnstableQuotaPool `json:"pools"`
+}
+
+func (v *UnstableQuotaStatusUpdateNotification) UnmarshalJSON(data []byte) error {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableQuotaStatusUpdateNotification
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["pools"]
+		if ok {
+			value, err := decodeJSONArray[UnstableQuotaPool](raw)
+			if err == nil {
+				decoded.Pools = value
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableQuotaStatusUpdateNotification) Validate() error {
+	if v.Pools == nil {
+		return fmt.Errorf("pools is required")
+	}
 	return nil
 }
 
@@ -24347,8 +29321,8 @@ func (u *UnstableSessionConfigSelectOptions) Validate() error {
 
 // A unique identifier for a conversation session between a client and agent.
 //
-// Sessions maintain their own context, conversation history, and state,
-// allowing multiple independent interactions with the same agent.
+// Each session has its own context, conversation history, and state, so one
+// agent can run several independent sessions.
 //
 // See protocol docs: [Session ID](https://agentclientprotocol.com/protocol/v1/draft/session-setup#session-id)
 type UnstableSessionId string
@@ -24473,6 +29447,143 @@ func (v *UnstableSessionModeState) UnmarshalJSON(data []byte) error {
 		}
 	}
 	*v = decoded
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Whether the Agent has a session in memory, as reported by 'session/status'.
+type UnstableSessionStatus string
+
+const (
+	UnstableSessionStatusOpen  UnstableSessionStatus = "open"
+	UnstableSessionStatusSaved UnstableSessionStatus = "saved"
+)
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Request parameters for checking the status of a session.
+//
+// Only available if the Agent supports the 'sessionCapabilities.status' capability.
+//
+// 'session/status' MUST NOT have side effects. The Agent does not load, resume, create,
+// close, or change the session, and does not attach the requesting connection to it.
+// A session the Agent does not know gets '-32002' with the requested 'sessionId' in 'data'.
+type UnstableSessionStatusRequest struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the session to check.
+	SessionId UnstableSessionId `json:"sessionId"`
+}
+
+func (v *UnstableSessionStatusRequest) UnmarshalJSON(data []byte) error {
+	type Alias UnstableSessionStatusRequest
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableSessionStatusRequest(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableSessionStatusRequest
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableSessionStatusRequest) Validate() error {
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Response from checking the status of a session.
+//
+// The result is a snapshot. A session reported 'open' may be closed or evicted before
+// the Client's next request.
+type UnstableSessionStatusResponse struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Whether the Agent has the session in memory.
+	//
+	// Required. Clients MUST treat a value they do not recognize as 'saved'.
+	Status UnstableSessionStatus `json:"status"`
+}
+
+func (v *UnstableSessionStatusResponse) UnmarshalJSON(data []byte) error {
+	type Alias UnstableSessionStatusResponse
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableSessionStatusResponse(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableSessionStatusResponse
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["status"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Status, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableSessionStatusResponse) Validate() error {
 	return nil
 }
 
@@ -24616,17 +29727,12 @@ func (v *UnstableSetProviderResponse) Validate() error {
 	return nil
 }
 
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Client-provided system-level instructions for a session.
 //
 // Clients MUST only send this when the Agent advertises
 // 'sessionCapabilities.systemPrompt'. Agents that cannot apply it, for example
 // because of an unadvertised mode or an unsupported content block type, MUST
-// return an error instead of creating, loading, resuming, or forking the
-// session.
+// return an error instead of creating, loading, or resuming the session.
 type UnstableSystemPrompt struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -24640,14 +29746,15 @@ type UnstableSystemPrompt struct {
 	// Clients MUST NOT send other content block types until a future
 	// capability allows them, and Agents MUST return an error for content
 	// blocks they do not support.
+	//
+	// Clients MUST NOT send an empty array. Agents MAY reject one with
+	// '-32602' without creating, loading, or resuming the session.
 	Content []UnstableContentBlock `json:"content"`
 	// How the Agent combines 'content' with its own instructions.
 	//
-	// Required on the wire, so every request states its mode. In Rust,
-	// Unknown
-	// values are preserved; Agents MUST return an error
-	// for modes they do not support.
-	Mode UnstableSystemPromptMode `json:"mode"`
+	// Required. Agents MUST return an error for a mode they do not support rather than
+	// treating it as 'append' or 'override'.
+	Mode SystemPromptMode `json:"mode"`
 }
 
 func (v *UnstableSystemPrompt) UnmarshalJSON(data []byte) error {
@@ -24694,22 +29801,6 @@ func (v *UnstableSystemPrompt) UnmarshalJSON(data []byte) error {
 	*v = decoded
 	return nil
 }
-
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// How the Agent combines a client-provided system prompt with its own instructions.
-//
-// Unknown modes are preserved so they can be stored,
-// proxied, or forwarded. An Agent MUST return an error for a mode it does not
-// support rather than treating it as 'append' or 'override'.
-type UnstableSystemPromptMode string
-
-const (
-	UnstableSystemPromptModeAppend   UnstableSystemPromptMode = "append"
-	UnstableSystemPromptModeOverride UnstableSystemPromptMode = "override"
-)
 
 // Text provided to or from an LLM.
 type UnstableTextContent struct {
@@ -24839,6 +29930,118 @@ func (v *UnstableTextResourceContents) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Request parameters for unarchiving a session.
+//
+// Only available if the Agent supports the 'sessionCapabilities.archive' capability.
+//
+// Unarchiving returns the session to default 'session/list' results with the same ID and
+// saved history. It never loads or resumes the session. Clients that want to continue an
+// archived session SHOULD unarchive it before calling 'session/load' or 'session/resume'.
+// Unarchiving a session that is not archived succeeds. A session that does not exist
+// gets '-32002'.
+type UnstableUnarchiveSessionRequest struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the session to unarchive.
+	SessionId UnstableSessionId `json:"sessionId"`
+}
+
+func (v *UnstableUnarchiveSessionRequest) UnmarshalJSON(data []byte) error {
+	type Alias UnstableUnarchiveSessionRequest
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableUnarchiveSessionRequest(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableUnarchiveSessionRequest
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["sessionId"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.SessionId, false, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableUnarchiveSessionRequest) Validate() error {
+	return nil
+}
+
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Response from unarchiving a session.
+type UnstableUnarchiveSessionResponse struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+func (v *UnstableUnarchiveSessionResponse) UnmarshalJSON(data []byte) error {
+	type Alias UnstableUnarchiveSessionResponse
+	var quick Alias
+	if !bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		if err := json.Unmarshal(data, &quick); err == nil {
+			*v = UnstableUnarchiveSessionResponse(quick)
+			return nil
+		}
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(data, &object); err != nil {
+		return err
+	}
+	if object == nil {
+		return errors.New("expected an object")
+	}
+	var decoded UnstableUnarchiveSessionResponse
+	{
+		raw, ok := object["_meta"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.Meta, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	*v = decoded
+	return nil
+}
+
+func (v *UnstableUnarchiveSessionResponse) Validate() error {
+	return nil
+}
+
 // All text that was typed after the command name is provided as input.
 type UnstructuredCommandInput struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
@@ -24892,25 +30095,49 @@ func (v *UnstructuredCommandInput) UnmarshalJSON(data []byte) error {
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
-// Token usage information for a prompt turn.
+// Token counts.
+//
+// 'totalTokens' is the only required count. Every other count is a part of a larger
+// one. 'inputTokens' and 'outputTokens' are parts of 'totalTokens', the two cache
+// counts are parts of 'inputTokens', and 'thoughtTokens' is a part of 'outputTokens'.
+// A count includes its parts whether or not the Agent sends them.
+//
+// Tokens of every kind count toward these fields, including image and audio tokens.
+//
+// See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
 type Usage struct {
-	// The _meta property is reserved by ACP to allow clients and agents to attach additional
-	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
-	// these keys.
+	// The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Total cache read tokens.
+	// Input tokens read from the prompt cache. Part of 'inputTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
 	CachedReadTokens *int `json:"cachedReadTokens,omitempty"`
-	// Total cache write tokens.
+	// Input tokens written to the prompt cache. Part of 'inputTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
 	CachedWriteTokens *int `json:"cachedWriteTokens,omitempty"`
-	// Total input tokens across all turns.
-	InputTokens int `json:"inputTokens"`
-	// Total output tokens across all turns.
-	OutputTokens int `json:"outputTokens"`
-	// Total thought/reasoning tokens
+	// All input tokens, including cached input. Part of 'totalTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
+	// Agents SHOULD send it when they know it.
+	InputTokens *int `json:"inputTokens,omitempty"`
+	// All generated tokens, including reasoning. Part of 'totalTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
+	// Agents SHOULD send it when they know it.
+	OutputTokens *int `json:"outputTokens,omitempty"`
+	// Output tokens spent on thoughts or reasoning. Part of 'outputTokens'.
+	//
+	// Optional. Omitted and 'null' are equivalent and mean the Agent is not reporting this count.
 	ThoughtTokens *int `json:"thoughtTokens,omitempty"`
-	// Sum of all token types across session.
+	// All tokens processed: input plus output.
+	//
+	// Required and non-null. An Agent that sends both 'inputTokens' and 'outputTokens'
+	// MUST send a 'totalTokens' equal to their sum.
 	TotalTokens int `json:"totalTokens"`
 }
 
@@ -24958,7 +30185,7 @@ func (v *Usage) UnmarshalJSON(data []byte) error {
 	{
 		raw, ok := object["inputTokens"]
 		if ok {
-			if err := decodeJSONField(raw, &decoded.InputTokens, false, []byte("")); err != nil {
+			if err := decodeJSONField(raw, &decoded.InputTokens, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -24966,7 +30193,7 @@ func (v *Usage) UnmarshalJSON(data []byte) error {
 	{
 		raw, ok := object["outputTokens"]
 		if ok {
-			if err := decodeJSONField(raw, &decoded.OutputTokens, false, []byte("")); err != nil {
+			if err := decodeJSONField(raw, &decoded.OutputTokens, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -25001,6 +30228,15 @@ type UsageUpdate struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Cumulative session cost (optional).
 	Cost *Cost `json:"cost,omitempty"`
+	// **UNSTABLE**
+	//
+	// This capability is not part of the spec yet, and may be removed or changed at any point.
+	//
+	// Running total of tokens for the session and its subagents.
+	//
+	// Omitted leaves the last reported total unchanged. 'null' clears it. A value replaces it
+	// as a whole.
+	CumulativeUsage *CumulativeUsage `json:"cumulativeUsage,omitempty"`
 	// Total context window size in tokens.
 	Size int `json:"size"`
 	// Tokens currently in context.
@@ -25036,6 +30272,14 @@ func (v *UsageUpdate) UnmarshalJSON(data []byte) error {
 		raw, ok := object["cost"]
 		if ok {
 			if err := decodeJSONField(raw, &decoded.Cost, true, []byte("")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		raw, ok := object["cumulativeUsage"]
+		if ok {
+			if err := decodeJSONField(raw, &decoded.CumulativeUsage, true, []byte("")); err != nil {
 				return err
 			}
 		}
@@ -25387,7 +30631,7 @@ type AgentExperimental interface {
 	// Notification parameters for 'mcp/message'.
 	//
 	// Sent by the provider to the consumer for an active request (including
-	// subscription acknowledgements and updates); the outer envelope has no 'id'.
+	// subscription acknowledgements and updates). The outer envelope has no 'id'.
 	UnstableMessageMcp(ctx context.Context, params UnstableMessageMcpNotification) error
 	// **UNSTABLE**
 	//
@@ -25413,12 +30657,15 @@ type AgentExperimental interface {
 	//
 	// This capability is not part of the spec yet, and may be removed or changed at any point.
 	//
-	// Request parameters for forking an existing session.
+	// Parameters for [forking a session](https://agentclientprotocol.com/protocol/v1/draft/session-fork)
+	// with an Agent that advertises 'sessionCapabilities.fork'.
 	//
-	// Creates a new session based on the context of an existing one, allowing
-	// operations like generating summaries without affecting the original session's history.
+	// The new session starts with all of the source session's history before the
+	// fork point and nothing after it.
 	//
-	// Only available if the Agent supports the 'session.fork' capability.
+	// Forking leaves the source session and its cursors unchanged. The new
+	// session does not inherit those cursors. If the same 'cursorId' appears
+	// in both sessions, it identifies a separate cursor in each.
 	UnstableForkSession(ctx context.Context, params UnstableForkSessionRequest) (UnstableForkSessionResponse, error)
 }
 type Client interface {
@@ -25473,5 +30720,13 @@ type ClientExperimental interface {
 	// This capability is not part of the spec yet, and may be removed or changed at any point.
 	//
 	// Request parameters for 'mcp/message'.
+	//
+	// 'sessionId' and 'toolCallId' name the session and tool call the request was
+	// sent for. Both are optional. The provider can use 'sessionId' to choose
+	// which session the request runs for, and 'toolCallId' to show the request
+	// with the tool call that the Agent reports. Neither field grants
+	// permission to run the request.
+	//
+	// See RFD: [MCP-over-ACP](https://agentclientprotocol.com/rfds/mcp-over-acp#session-and-tool-call-attribution)
 	UnstableMessageMcp(ctx context.Context, params UnstableMessageMcpRequest) (UnstableMessageMcpResponse, error)
 }
