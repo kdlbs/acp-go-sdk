@@ -68,18 +68,18 @@ func (a *AgentSideConnection) handle(ctx context.Context, method string, params 
 		}
 		return resp, nil
 	case AgentMethodMcpMessage:
+		exp, ok := a.agent.(interface {
+			UnstableMessageMcp(context.Context, UnstableMessageMcpNotification) error
+		})
+		if !ok {
+			return nil, nil
+		}
 		var p UnstableMessageMcpNotification
 		if err := json.Unmarshal(params, &p); err != nil {
 			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
 		}
 		if err := p.Validate(); err != nil {
 			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
-		}
-		exp, ok := a.agent.(interface {
-			UnstableMessageMcp(context.Context, UnstableMessageMcpNotification) error
-		})
-		if !ok {
-			return nil, nil
 		}
 		if err := exp.UnstableMessageMcp(ctx, p); err != nil {
 			return nil, toReqErr(err)

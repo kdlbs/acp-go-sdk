@@ -51,6 +51,11 @@ func WriteDispatchJen(outDir string, schema *load.Schema, meta *load.Meta) error
 		}
 		caseBody := []Code{}
 		if mi.Notif != "" {
+			callName := ir.DispatchMethodNameForNotification(k, mi.Notif)
+			pre, recv := jAgentAssert(mi.Binding, callName, mi.Notif, "", false, optionalMethod(callName))
+			if pre != nil {
+				caseBody = append(caseBody, pre...)
+			}
 			caseBody = append(caseBody, jUnmarshalValidate(mi.Notif)...)
 			// Special-case: session/cancel should also cancel any in-flight prompt ctx for the session.
 			if mi.Method == "session/cancel" {
@@ -64,11 +69,6 @@ func WriteDispatchJen(outDir string, schema *load.Schema, meta *load.Meta) error
 					),
 					Id("a").Dot("mu").Dot("Unlock").Call(),
 				)
-			}
-			callName := ir.DispatchMethodNameForNotification(k, mi.Notif)
-			pre, recv := jAgentAssert(mi.Binding, callName, mi.Notif, "", false, optionalMethod(callName))
-			if pre != nil {
-				caseBody = append(caseBody, pre...)
 			}
 			caseBody = append(caseBody, jCallNotification(recv, callName)...)
 		} else if mi.Req != "" {
@@ -195,10 +195,13 @@ func WriteDispatchJen(outDir string, schema *load.Schema, meta *load.Meta) error
 		}
 		body := []Code{}
 		if mi.Notif != "" {
-			body = append(body, jUnmarshalValidate(mi.Notif)...)
 			callName := ir.DispatchMethodNameForNotification(k, mi.Notif)
 			pre, recv := jClientAssert(mi.Binding, callName, mi.Notif, "", false, optionalMethod(callName))
-			if pre != nil {
+			if optionalMethod(callName) && pre != nil {
+				body = append(body, pre...)
+			}
+			body = append(body, jUnmarshalValidate(mi.Notif)...)
+			if !optionalMethod(callName) && pre != nil {
 				body = append(body, pre...)
 			}
 			body = append(body, jCallNotification(recv, callName)...)

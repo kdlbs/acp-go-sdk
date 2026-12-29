@@ -44,18 +44,18 @@ func (c *ClientSideConnection) isKnownMethod(method string) bool {
 func (c *ClientSideConnection) handle(ctx context.Context, method string, params json.RawMessage) (any, *RequestError) {
 	switch method {
 	case ClientMethodAuthStatusUpdate:
+		exp, ok := c.client.(interface {
+			AuthStatusUpdate(context.Context, AuthStatusUpdateNotification) error
+		})
+		if !ok {
+			return nil, nil
+		}
 		var p AuthStatusUpdateNotification
 		if err := json.Unmarshal(params, &p); err != nil {
 			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
 		}
 		if err := p.Validate(); err != nil {
 			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
-		}
-		exp, ok := c.client.(interface {
-			AuthStatusUpdate(context.Context, AuthStatusUpdateNotification) error
-		})
-		if !ok {
-			return nil, nil
 		}
 		if err := exp.AuthStatusUpdate(ctx, p); err != nil {
 			return nil, toReqErr(err)
@@ -163,18 +163,18 @@ func (c *ClientSideConnection) handle(ctx context.Context, method string, params
 		}
 		return resp, nil
 	case ClientMethodQuotaStatusUpdate:
+		exp, ok := c.client.(interface {
+			UnstableQuotaStatusUpdate(context.Context, UnstableQuotaStatusUpdateNotification) error
+		})
+		if !ok {
+			return nil, nil
+		}
 		var p UnstableQuotaStatusUpdateNotification
 		if err := json.Unmarshal(params, &p); err != nil {
 			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
 		}
 		if err := p.Validate(); err != nil {
 			return nil, NewInvalidParams(map[string]any{"error": err.Error()})
-		}
-		exp, ok := c.client.(interface {
-			UnstableQuotaStatusUpdate(context.Context, UnstableQuotaStatusUpdateNotification) error
-		})
-		if !ok {
-			return nil, nil
 		}
 		if err := exp.UnstableQuotaStatusUpdate(ctx, p); err != nil {
 			return nil, toReqErr(err)
