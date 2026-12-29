@@ -186,6 +186,22 @@ distinct and unset fields are omitted on output. A malformed cost leaves the
 valid counts usable, keeps `Cost` unset and reports `CostInvalid`; an explicit
 null cost remains a clear. Tests: `TestUsageUpdate_IndependentOptionalFields`.
 
+The Preview bindings target `schema-v2.0.0-beta.9` at upstream commit
+`5ae7a2a51d74f0856c2d4264db21bd23ef3c93fd`. Capabilities round-trip
+`auth.status`, `session.options` and `session.title`. Typed client calls cover
+`auth/status`, `session/options`, `session/set_title`, `session/delete`,
+`tool_call/cancel` and `auth/status_update`. Delete and tool cancellation are
+SDK-only; tool cancellation requires the tool call's current
+`capabilities.cancel` (`ToolCallUpdate.CanCancel`) and an acknowledgement does
+not imply completion. `NewSessionRequest` and `ResumeSessionRequest` encode
+ordered `InitialSessionConfigOption` values (id, boolean and custom types) and
+reject duplicate config IDs. Auth status snapshots skip invalid accounts,
+default malformed optional account lists and map unfamiliar states to
+`AuthStateUnknown`. Unsubscribed known notifications are silent, checked before
+parsing. Tests: `TestWire_Beta9CapabilitiesAndInitialOptions`,
+`TestWire_AuthSnapshotFiltering`, `TestWire_ToolCallCancelCapability`,
+`TestClient_SessionCalls`, `TestClient_Callbacks`.
+
 ### 11. Bounded outbound extension requests
 
 `ClientSideConnection.BeginBoundedExtension` requires a context with a

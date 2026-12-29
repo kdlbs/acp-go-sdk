@@ -21,7 +21,12 @@ func TestClient_Callbacks(t *testing.T) {
 	elicits := make(chan v2.CreateElicitationRequest, 4)
 	completions := make(chan v2.CompleteElicitationNotification, 2)
 	updates := make(chan v2.UpdateSessionNotification, 2)
+	authUpdates := make(chan v2.AuthStatusUpdateNotification, 2)
 	client, peer := newScriptedPeer(t, v2.ClientHandlers{
+		AuthStatusUpdate: func(_ context.Context, note v2.AuthStatusUpdateNotification) error {
+			authUpdates <- note
+			return nil
+		},
 		RequestPermission: func(ctx context.Context, req v2.RequestPermissionRequest) (v2.RequestPermissionResponse, error) {
 			permissions <- permissionCall{req, ctx}
 			if req.Title == "Wait for cancellation" {
@@ -127,6 +132,11 @@ func TestClient_Callbacks(t *testing.T) {
 	if note := await(t, peer.ctx, completions); note.ElicitationID != "elicitation-1" {
 		t.Fatalf("elicitation complete = %+v", note)
 	}
+	peer.send(t, rpcFrame{Method: "auth/status_update", Params: fixtures["auth_status_update"]})
+	note := await(t, peer.ctx, authUpdates)
+	if note.State != v2.AuthStateUnauthenticated || len(note.Accounts) != 1 || note.Accounts[0].Label != "Fixture account" {
+		t.Fatalf("auth status update = %+v", note)
+	}
 }
 
 func TestClient_CallbacksOptional(t *testing.T) {
@@ -142,4 +152,10 @@ func TestClient_CallbacksOptional(t *testing.T) {
 		peer.send(t, rpcFrame{ID: id, Method: method, Params: fixtures[fixture]})
 		peer.requireErrorReply(t, id, -32601)
 	}
+	// Unsubscribed notifications are silent, including malformed payloads.
+	peer.send(t, rpcFrame{Method: "auth/status_update", Params: json.RawMessage(`{"state":1}`)})
+	peer.send(t, rpcFrame{Method: "auth/status_update", Params: fixtures["auth_status_update"]})
+	peer.send(t, rpcFrame{Method: "session/update", Params: json.RawMessage(`{"sessionId":1}`)})
+	// A later request still succeeds, proving the silent notifications did not break ordering.
+	checkClientCall(t, peer, fixtures, "auth/status", "auth_status", "auth_status_response", client.AuthStatus)
 }

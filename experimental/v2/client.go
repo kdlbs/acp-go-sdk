@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 	"sync"
 
 	"github.com/coder/acp-go-sdk"
@@ -119,10 +120,22 @@ func (c *ClientSideConnection) LogoutAuth(ctx context.Context, req LogoutAuthReq
 }
 
 func (c *ClientSideConnection) NewSession(ctx context.Context, req NewSessionRequest) (NewSessionResponse, error) {
+	if err := c.ready(ctx); err != nil {
+		return NewSessionResponse{}, err
+	}
+	if err := validateInitialConfigOptions(req.ConfigOptions); err != nil {
+		return NewSessionResponse{}, acp.NewInvalidParams(err.Error())
+	}
 	return call[NewSessionResponse](c, ctx, AgentMethodSessionNew, req)
 }
 
 func (c *ClientSideConnection) ResumeSession(ctx context.Context, req ResumeSessionRequest) (ResumeSessionResponse, error) {
+	if err := c.ready(ctx); err != nil {
+		return ResumeSessionResponse{}, err
+	}
+	if err := validateInitialConfigOptions(req.ConfigOptions); err != nil {
+		return ResumeSessionResponse{}, acp.NewInvalidParams(err.Error())
+	}
 	return call[ResumeSessionResponse](c, ctx, AgentMethodSessionResume, req)
 }
 
@@ -132,6 +145,61 @@ func (c *ClientSideConnection) ListSessions(ctx context.Context, req ListSession
 
 func (c *ClientSideConnection) CloseSession(ctx context.Context, req CloseSessionRequest) (CloseSessionResponse, error) {
 	return call[CloseSessionResponse](c, ctx, AgentMethodSessionClose, req)
+}
+
+// DeleteSession deletes an existing session. Send it only when the agent
+// advertises session.delete.
+func (c *ClientSideConnection) DeleteSession(ctx context.Context, req DeleteSessionRequest) (DeleteSessionResponse, error) {
+	if err := c.ready(ctx); err != nil {
+		return DeleteSessionResponse{}, err
+	}
+	if req.SessionID == "" {
+		return DeleteSessionResponse{}, acp.NewInvalidParams("sessionId is required")
+	}
+	return call[DeleteSessionResponse](c, ctx, AgentMethodSessionDelete, req)
+}
+
+// SessionOptions asks which config options a session would start with without
+// creating or resuming it. Send it only when the agent advertises session.options.
+func (c *ClientSideConnection) SessionOptions(ctx context.Context, req SessionOptionsRequest) (SessionOptionsResponse, error) {
+	if err := c.ready(ctx); err != nil {
+		return SessionOptionsResponse{}, err
+	}
+	if req.Cwd == "" {
+		return SessionOptionsResponse{}, acp.NewInvalidParams("cwd is required")
+	}
+	return call[SessionOptionsResponse](c, ctx, AgentMethodSessionOptions, req)
+}
+
+// SetSessionTitle sets a session title. Send it only when the agent advertises
+// session.title. The response title is the normalized value the agent stored.
+func (c *ClientSideConnection) SetSessionTitle(ctx context.Context, req SetSessionTitleRequest) (SetSessionTitleResponse, error) {
+	if err := c.ready(ctx); err != nil {
+		return SetSessionTitleResponse{}, err
+	}
+	if req.SessionID == "" || strings.TrimSpace(req.Title) == "" {
+		return SetSessionTitleResponse{}, acp.NewInvalidParams("sessionId and title are required")
+	}
+	return call[SetSessionTitleResponse](c, ctx, AgentMethodSessionSetTitle, req)
+}
+
+// AuthStatus queries the agent's authentication status. Send it only when the
+// agent advertises auth.status.
+func (c *ClientSideConnection) AuthStatus(ctx context.Context, req AuthStatusRequest) (AuthStatusResponse, error) {
+	return call[AuthStatusResponse](c, ctx, AgentMethodAuthStatus, req)
+}
+
+// CancelToolCall requests cancellation of one tool call. Send it only when the
+// tool call currently advertises capabilities.cancel. An acknowledgement only
+// accepts the request; the final status arrives as a tool call update.
+func (c *ClientSideConnection) CancelToolCall(ctx context.Context, req CancelToolCallRequest) (CancelToolCallResponse, error) {
+	if err := c.ready(ctx); err != nil {
+		return CancelToolCallResponse{}, err
+	}
+	if req.SessionID == "" || req.ToolCallID == "" {
+		return CancelToolCallResponse{}, acp.NewInvalidParams("sessionId and toolCallId are required")
+	}
+	return call[CancelToolCallResponse](c, ctx, AgentMethodToolCallCancel, req)
 }
 
 func (c *ClientSideConnection) SetSessionConfigOption(ctx context.Context, req SetSessionConfigOptionRequest) (SetSessionConfigOptionResponse, error) {

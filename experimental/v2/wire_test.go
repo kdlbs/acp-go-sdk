@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/coder/acp-go-sdk"
@@ -16,8 +17,8 @@ import (
 
 func TestWire_SchemaPin(t *testing.T) {
 	for file, want := range map[string]string{
-		"schema.json": "4e5c50f5c3e40363437d4804f932ee2939cff25aa16e2882991430aa8102d5ad",
-		"meta.json":   "5eac58a28615d399af1db8e3d636767a7e404f2df38c9668a1ba00b1989e0714",
+		"schema.json": "3a38d92bc788cf07a8882e2880b5a720ebc836c17c2cb48eea001a6448a7b750",
+		"meta.json":   "d8ac4c508773477aac6a406449ebda941e23bdc6f741196da8f907587226e948",
 	} {
 		t.Run(file, func(t *testing.T) {
 			data, err := os.ReadFile(filepath.Join("..", "..", "schema", "v2", file))
@@ -43,10 +44,23 @@ func TestWire_Payloads(t *testing.T) {
 		{"auth_logout", &v2.LogoutAuthRequest{}},
 		{"auth_response", &v2.LoginAuthResponse{}},
 		{"auth_response", &v2.LogoutAuthResponse{}},
+		{"auth_status", &v2.AuthStatusRequest{}},
+		{"auth_status_response", &v2.AuthStatusResponse{}},
+		{"auth_status_update", &v2.AuthStatusUpdateNotification{}},
 		{"session_new", &v2.NewSessionRequest{}},
+		{"session_new_config_options", &v2.NewSessionRequest{}},
 		{"session_new_response", &v2.NewSessionResponse{}},
 		{"session_resume_start", &v2.ResumeSessionRequest{}},
 		{"session_resume", &v2.ResumeSessionRequest{}},
+		{"session_resume_config_options", &v2.ResumeSessionRequest{}},
+		{"session_options", &v2.SessionOptionsRequest{}},
+		{"session_options_response", &v2.SessionOptionsResponse{}},
+		{"session_set_title", &v2.SetSessionTitleRequest{}},
+		{"session_set_title_response", &v2.SetSessionTitleResponse{}},
+		{"session_delete", &v2.DeleteSessionRequest{}},
+		{"session_delete_response", &v2.DeleteSessionResponse{}},
+		{"tool_call_cancel", &v2.CancelToolCallRequest{}},
+		{"tool_call_cancel_response", &v2.CancelToolCallResponse{}},
 		{"session_resume_response", &v2.ResumeSessionResponse{}},
 		{"session_list", &v2.ListSessionsRequest{}},
 		{"session_list_response", &v2.ListSessionsResponse{}},
@@ -320,5 +334,102 @@ func assertWireJSON(t *testing.T, got, want []byte) {
 	}
 	if !reflect.DeepEqual(decode(got), decode(want)) {
 		t.Fatalf("wire JSON = %s\nwant %s", got, want)
+	}
+}
+
+func TestWire_Beta9CapabilitiesAndInitialOptions(t *testing.T) {
+	fixtures := loadWireFixtures(t)
+	response := decodeFixture[v2.InitializeResponse](t, fixtures["initialize_response"])
+	if response.Capabilities == nil || response.Capabilities.Session == nil ||
+		response.Capabilities.Session.Options == nil || response.Capabilities.Session.Title == nil ||
+		response.Capabilities.Auth == nil || response.Capabilities.Auth.Status == nil {
+		t.Fatalf("capabilities = %+v", response.Capabilities)
+	}
+	assertWireJSON(t, marshalFixture(t, response), fixtures["initialize_response"])
+
+	request := decodeFixture[v2.NewSessionRequest](t, fixtures["session_new_config_options"])
+	if len(request.ConfigOptions) != 3 {
+		t.Fatalf("initial options = %+v", request.ConfigOptions)
+	}
+	if value, ok := request.ConfigOptions[0].Value.(v2.SelectConfigValue); !ok || string(value) != "fast" {
+		t.Fatalf("select initial value = %#v", request.ConfigOptions[0].Value)
+	}
+	if value, ok := request.ConfigOptions[1].Value.(v2.BooleanConfigValue); !ok || bool(value) {
+		t.Fatalf("boolean initial value = %#v", request.ConfigOptions[1].Value)
+	}
+	custom, ok := request.ConfigOptions[2].Value.(v2.CustomConfigValue)
+	if !ok || custom.Type != "_vendor/custom" || !bytes.Contains(custom.Value, []byte("9007199254740993")) {
+		t.Fatalf("custom initial value = %#v", request.ConfigOptions[2].Value)
+	}
+	assertWireJSON(t, marshalFixture(t, request), fixtures["session_new_config_options"])
+
+	for _, raw := range []string{
+		`{"cwd":"/workspace","configOptions":[{"configId":"mode","type":"id","value":"fast"},{"configId":"mode","type":"id","value":"slow"}]}`,
+		`{"sessionId":"session-1","cwd":"/workspace","configOptions":[{"configId":"mode","type":"id","value":"fast"},{"configId":"mode","type":"boolean","value":true}]}`,
+		`{"cwd":"/workspace","configOptions":[{"configId":"mode","type":"boolean","value":"fast"}]}`,
+		`{"cwd":"/workspace","configOptions":[{"configId":"mode","type":"id"}]}`,
+		`{"cwd":"/workspace","configOptions":[{"configId":"mode","value":"fast"}]}`,
+	} {
+		var target any = &v2.NewSessionRequest{}
+		if strings.HasPrefix(raw, `{"sessionId"`) {
+			target = &v2.ResumeSessionRequest{}
+		}
+		if err := json.Unmarshal([]byte(raw), target); err == nil {
+			t.Errorf("accepted invalid initial options %s", raw)
+		}
+	}
+}
+
+func TestWire_AuthSnapshotFiltering(t *testing.T) {
+	raw := json.RawMessage(`{"state":"future_state","accounts":[{"label":"Valid","active":"bad"},{"description":"missing label"},null,"bad"],"extra":1}`)
+	for _, target := range []any{&v2.AuthStatusResponse{}, &v2.AuthStatusUpdateNotification{}} {
+		wire := raw
+		if err := json.Unmarshal(wire, target); err != nil {
+			t.Fatal(err)
+		}
+		var state v2.AuthState
+		var accounts []v2.AuthAccount
+		switch value := target.(type) {
+		case *v2.AuthStatusResponse:
+			state, accounts = value.State, value.Accounts
+		case *v2.AuthStatusUpdateNotification:
+			state, accounts = value.State, value.Accounts
+		}
+		if state != v2.AuthStateUnknown {
+			t.Fatalf("state = %q, want unknown", state)
+		}
+		if len(accounts) != 1 || accounts[0].Label != "Valid" || accounts[0].Active != nil {
+			t.Fatalf("accounts = %+v", accounts)
+		}
+	}
+	var response v2.AuthStatusResponse
+	if err := json.Unmarshal([]byte(`{"state":"authenticated","accounts":"malformed"}`), &response); err != nil {
+		t.Fatalf("malformed optional accounts poisoned snapshot: %v", err)
+	}
+	if response.State != v2.AuthStateAuthenticated || len(response.Accounts) != 0 {
+		t.Fatalf("response = %+v", response)
+	}
+}
+
+func TestWire_ToolCallCancelCapability(t *testing.T) {
+	var update v2.SessionUpdate
+	if err := json.Unmarshal([]byte(`{"sessionUpdate":"tool_call_update","toolCallId":"call-1","capabilities":{"cancel":{}}}`), &update); err != nil {
+		t.Fatal(err)
+	}
+	tool := update.Value.(*v2.ToolCallUpdate)
+	if !tool.CanCancel() {
+		t.Fatal("tool call with capabilities.cancel cannot cancel")
+	}
+	if err := json.Unmarshal([]byte(`{"sessionUpdate":"tool_call_update","toolCallId":"call-1","capabilities":{"cancel":null}}`), &update); err != nil {
+		t.Fatal(err)
+	}
+	if update.Value.(*v2.ToolCallUpdate).CanCancel() {
+		t.Fatal("tool call with null capabilities.cancel can cancel")
+	}
+	if err := json.Unmarshal([]byte(`{"sessionUpdate":"tool_call_update","toolCallId":"call-1"}`), &update); err != nil {
+		t.Fatal(err)
+	}
+	if update.Value.(*v2.ToolCallUpdate).CanCancel() {
+		t.Fatal("tool call without capabilities can cancel")
 	}
 }

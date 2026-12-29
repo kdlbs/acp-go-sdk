@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 )
 
 // ConfigValue is the value to set on a session configuration option.
@@ -40,6 +41,9 @@ func (v SetSessionConfigOptionRequest) MarshalJSON() ([]byte, error) {
 		return nil, errors.New("missing config value")
 	}
 	kind, value := v.Value.configValue()
+	if kind == "" {
+		return nil, errors.New("missing config value type")
+	}
 	type fields SetSessionConfigOptionRequest
 	return json.Marshal(struct {
 		Type  string `json:"type"`
@@ -59,6 +63,9 @@ func (v *SetSessionConfigOptionRequest) UnmarshalJSON(data []byte) error {
 	kind, err := obj.requiredString("type")
 	if err != nil {
 		return err
+	}
+	if kind == "" {
+		return errors.New("invalid config value type")
 	}
 	raw, present := obj["value"]
 	if !present {
@@ -246,5 +253,134 @@ func (o *ConfigSelectOptions) UnmarshalJSON(data []byte) error {
 		groups = append(groups, group)
 	}
 	*o = ConfigSelectOptions{Groups: groups}
+	return nil
+}
+
+// InitialSessionConfigOption is one entry in the configOptions array of
+// session/new and session/resume. It has the same value shape as
+// SetSessionConfigOptionRequest without sessionId.
+type InitialSessionConfigOption struct {
+	ConfigID ConfigID        `json:"configId"`
+	Value    ConfigValue     `json:"-"`
+	Meta     json.RawMessage `json:"_meta,omitempty"`
+}
+
+func (v InitialSessionConfigOption) MarshalJSON() ([]byte, error) {
+	if v.ConfigID == "" {
+		return nil, errors.New("missing configId")
+	}
+	if v.Value == nil {
+		return nil, errors.New("missing config value")
+	}
+	kind, value := v.Value.configValue()
+	if kind == "" {
+		return nil, errors.New("missing config value type")
+	}
+	type fields InitialSessionConfigOption
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+		fields
+	}{kind, value, fields(v)})
+}
+
+func (v *InitialSessionConfigOption) UnmarshalJSON(data []byte) error {
+	obj, err := readObject(data)
+	if err != nil {
+		return err
+	}
+	if err := obj.require("configId"); err != nil {
+		return err
+	}
+	var configID ConfigID
+	if err := json.Unmarshal(obj["configId"], &configID); err != nil || configID == "" {
+		return errors.New("invalid configId")
+	}
+	kind, err := obj.requiredString("type")
+	if err != nil {
+		return err
+	}
+	if kind == "" {
+		return errors.New("invalid config value type")
+	}
+	raw, present := obj["value"]
+	if !present {
+		return errors.New("missing config value")
+	}
+	var value ConfigValue
+	switch kind {
+	case "id":
+		if err := obj.require("value"); err != nil {
+			return err
+		}
+		var selection SelectConfigValue
+		if err := json.Unmarshal(raw, &selection); err != nil {
+			return err
+		}
+		value = selection
+	case "boolean":
+		if err := obj.require("value"); err != nil {
+			return err
+		}
+		var toggle BooleanConfigValue
+		if err := json.Unmarshal(raw, &toggle); err != nil {
+			return err
+		}
+		value = toggle
+	default:
+		value = CustomConfigValue{Type: kind, Value: bytes.Clone(raw)}
+	}
+	var meta json.RawMessage
+	if rawMeta, ok := obj["_meta"]; ok && !bytes.Equal(bytes.TrimSpace(rawMeta), []byte("null")) {
+		meta = bytes.Clone(rawMeta)
+	}
+	*v = InitialSessionConfigOption{ConfigID: configID, Value: value, Meta: meta}
+	return nil
+}
+
+func validateInitialConfigOptions(options []InitialSessionConfigOption) error {
+	seen := make(map[ConfigID]struct{}, len(options))
+	for _, option := range options {
+		if option.ConfigID == "" {
+			return errors.New("missing configId")
+		}
+		if option.Value == nil {
+			return errors.New("missing config value")
+		}
+		kind, _ := option.Value.configValue()
+		if kind == "" {
+			return errors.New("missing config value type")
+		}
+		if _, exists := seen[option.ConfigID]; exists {
+			return fmt.Errorf("duplicate configId %q", option.ConfigID)
+		}
+		seen[option.ConfigID] = struct{}{}
+	}
+	return nil
+}
+
+func (v *NewSessionRequest) UnmarshalJSON(data []byte) error {
+	type fields NewSessionRequest
+	var value fields
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if err := validateInitialConfigOptions(value.ConfigOptions); err != nil {
+		return err
+	}
+	*v = NewSessionRequest(value)
+	return nil
+}
+
+func (v *ResumeSessionRequest) UnmarshalJSON(data []byte) error {
+	type fields ResumeSessionRequest
+	var value fields
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if err := validateInitialConfigOptions(value.ConfigOptions); err != nil {
+		return err
+	}
+	*v = ResumeSessionRequest(value)
 	return nil
 }
