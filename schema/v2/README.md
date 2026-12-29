@@ -11,3 +11,8 @@ at commit `5ae7a2a51d74f0856c2d4264db21bd23ef3c93fd`.
 
 The Preview package uses handwritten wire types. The root SDK generator uses
 the v1 schema in `schema/`.
+
+The draft `token_usage` session update decoder is pinned separately to the
+same upstream commit `5ae7a2a51d74f0856c2d4264db21bd23ef3c93fd` draft
+artifacts (`schema.unstable.json` and `meta.unstable.json`). Cumulative usage
+and v1 draft token usage advertisement stay disabled.

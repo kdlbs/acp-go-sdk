@@ -202,6 +202,16 @@ parsing. Tests: `TestWire_Beta9CapabilitiesAndInitialOptions`,
 `TestWire_AuthSnapshotFiltering`, `TestWire_ToolCallCancelCapability`,
 `TestClient_SessionCalls`, `TestClient_Callbacks`.
 
+The draft v2 `token_usage` update has an isolated tolerant decoder pinned to
+upstream draft artifacts at `5ae7a2a51d74f0856c2d4264db21bd23ef3c93fd`.
+Valid frames become `*v2.TokenUsageUpdate` with optional counts and model
+preserving omission, null and zero. Changed or malformed shapes remain
+`UnknownSessionUpdate` raw payloads without interrupting later updates.
+`UsageUpdate` ignores draft `cumulativeUsage`, and v1 token usage remains
+unadvertised. Tests: `TestTokenUsage_DecodeValid`,
+`TestTokenUsage_MalformedStaysRaw`, `TestTokenUsage_CallbackAndOrdering`,
+`TestUsageUpdate_IgnoresCumulativeUsage`.
+
 ### 11. Bounded outbound extension requests
 
 `ClientSideConnection.BeginBoundedExtension` requires a context with a
