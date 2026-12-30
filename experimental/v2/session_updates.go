@@ -3,6 +3,8 @@ package v2
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"regexp"
 
 	"github.com/coder/acp-go-sdk"
 )
@@ -110,11 +112,18 @@ type PlanRemoved struct {
 func (PlanRemoved) updateType() SessionUpdateType { return UpdatePlanRemoved }
 
 type UsageUpdate struct {
-	Used uint64                        `json:"used"`
-	Size uint64                        `json:"size"`
-	Cost acp.Optional[Cost]            `json:"cost"`
-	Meta acp.Optional[json.RawMessage] `json:"_meta"`
+	Used OptionalUint64     `json:"used"`
+	Size OptionalUint64     `json:"size"`
+	Cost acp.Optional[Cost] `json:"cost"`
+	// CostInvalid records that a cost field was present but malformed. The
+	// counts remain usable and Cost stays unset so consumers can distinguish
+	// malformed cost from an omitted field.
+	CostInvalid bool                          `json:"-"`
+	Meta        acp.Optional[json.RawMessage] `json:"_meta"`
 }
+
+// OptionalUint64 is acp.Optional[uint64] with the same patch semantics.
+type OptionalUint64 = acp.Optional[uint64]
 
 type Cost struct {
 	Amount   json.Number     `json:"amount"`
@@ -122,14 +131,130 @@ type Cost struct {
 	Meta     json.RawMessage `json:"_meta,omitempty"`
 }
 
+func (c Cost) Validate() error {
+	if c.Currency == "" {
+		return errors.New("cost: missing currency")
+	}
+	amount := c.Amount.String()
+	if amount == "" {
+		return errors.New("cost: missing amount")
+	}
+	matched, err := regexp.MatchString(`^[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$`, amount)
+	if err != nil || !matched {
+		return errors.New("cost: invalid amount")
+	}
+	return nil
+}
+
 func (UsageUpdate) updateType() SessionUpdateType { return UpdateUsage }
 
+func (u *UsageUpdate) UnmarshalJSON(data []byte) error {
+	obj, err := readObject(data)
+	if err != nil {
+		return err
+	}
+	var value UsageUpdate
+	if raw, ok := obj["used"]; ok {
+		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			value.Used = acp.OptionalNull[uint64]()
+		} else {
+			var used uint64
+			if err := json.Unmarshal(raw, &used); err != nil {
+				return err
+			}
+			value.Used = acp.OptionalValue(used)
+		}
+	}
+	if raw, ok := obj["size"]; ok {
+		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			value.Size = acp.OptionalNull[uint64]()
+		} else {
+			var size uint64
+			if err := json.Unmarshal(raw, &size); err != nil {
+				return err
+			}
+			value.Size = acp.OptionalValue(size)
+		}
+	}
+	if raw, ok := obj["cost"]; ok {
+		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			value.Cost = acp.OptionalNull[Cost]()
+		} else {
+			decoder := json.NewDecoder(bytes.NewReader(raw))
+			decoder.UseNumber()
+			var cost Cost
+			if err := decoder.Decode(&cost); err != nil || cost.Validate() != nil {
+				value.CostInvalid = true
+			} else {
+				value.Cost = acp.OptionalValue(cost)
+			}
+		}
+	}
+	if raw, ok := obj["_meta"]; ok {
+		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+			value.Meta = acp.OptionalNull[json.RawMessage]()
+		} else {
+			value.Meta = acp.OptionalValue(json.RawMessage(bytes.Clone(raw)))
+		}
+	}
+	*u = value
+	return nil
+}
+
 func (u UsageUpdate) MarshalJSON() ([]byte, error) {
-	type fields UsageUpdate
-	return marshalPatch(fields(u), map[string]bool{
-		"cost":  u.Cost.IsSet(),
-		"_meta": u.Meta.IsSet(),
-	})
+	obj := map[string]json.RawMessage{}
+	put := func(name string, raw []byte, err error) error {
+		if err != nil {
+			return err
+		}
+		obj[name] = raw
+		return nil
+	}
+	if u.Used.IsSet() {
+		if u.Used.IsNull() {
+			obj["used"] = json.RawMessage("null")
+		} else if raw, err := marshalOptionalValue(u.Used); err != nil {
+			return nil, err
+		} else if err := put("used", raw, nil); err != nil {
+			return nil, err
+		}
+	}
+	if u.Size.IsSet() {
+		if u.Size.IsNull() {
+			obj["size"] = json.RawMessage("null")
+		} else if raw, err := marshalOptionalValue(u.Size); err != nil {
+			return nil, err
+		} else if err := put("size", raw, nil); err != nil {
+			return nil, err
+		}
+	}
+	if u.Cost.IsSet() {
+		if u.Cost.IsNull() {
+			obj["cost"] = json.RawMessage("null")
+		} else if raw, err := marshalOptionalValue(u.Cost); err != nil {
+			return nil, err
+		} else if err := put("cost", raw, nil); err != nil {
+			return nil, err
+		}
+	}
+	if u.Meta.IsSet() {
+		if u.Meta.IsNull() {
+			obj["_meta"] = json.RawMessage("null")
+		} else if raw, err := marshalOptionalValue(u.Meta); err != nil {
+			return nil, err
+		} else if err := put("_meta", raw, nil); err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(obj)
+}
+
+func marshalOptionalValue[T any](o acp.Optional[T]) ([]byte, error) {
+	value, ok := o.Get()
+	if !ok {
+		return []byte("null"), nil
+	}
+	return json.Marshal(value)
 }
 
 type Notice struct {

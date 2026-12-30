@@ -2,7 +2,7 @@
 
 This repository is a fork of [`coder/acp-go-sdk`](https://github.com/coder/acp-go-sdk),
 maintained for [Kandev](https://github.com/kdlbs/kandev). Its bindings are
-generated from ACP schema 1.28.0, and it adds the changes below. Everything here
+generated from ACP schema 1.39.1, and it adds the changes below. Everything here
 exists because Kandev needs behavior that upstream does not provide; keep this
 file current when the fork's delta changes.
 
@@ -180,6 +180,38 @@ that error, the application can start a fresh process and connect its v1 client.
 The paired-pipe tests cover both prompt acknowledgement orders, replay,
 negotiation, callback cancellation, and notification drain after EOF.
 
+Usage updates decode `used`, `size`, `cost` and `_meta` independently. `used`
+and `size` use `acp.Optional[uint64]` so omission, explicit null and zero stay
+distinct and unset fields are omitted on output. A malformed cost leaves the
+valid counts usable, keeps `Cost` unset and reports `CostInvalid`; an explicit
+null cost remains a clear. Tests: `TestUsageUpdate_IndependentOptionalFields`.
+
+The Preview bindings target `schema-v2.0.0-beta.9` at upstream commit
+`5ae7a2a51d74f0856c2d4264db21bd23ef3c93fd`. Capabilities round-trip
+`auth.status`, `session.options` and `session.title`. Typed client calls cover
+`auth/status`, `session/options`, `session/set_title`, `session/delete`,
+`tool_call/cancel` and `auth/status_update`. Delete and tool cancellation are
+SDK-only; tool cancellation requires the tool call's current
+`capabilities.cancel` (`ToolCallUpdate.CanCancel`) and an acknowledgement does
+not imply completion. `NewSessionRequest` and `ResumeSessionRequest` encode
+ordered `InitialSessionConfigOption` values (id, boolean and custom types) and
+reject duplicate config IDs. Auth status snapshots skip invalid accounts,
+default malformed optional account lists and map unfamiliar states to
+`AuthStateUnknown`. Unsubscribed known notifications are silent, checked before
+parsing. Tests: `TestWire_Beta9CapabilitiesAndInitialOptions`,
+`TestWire_AuthSnapshotFiltering`, `TestWire_ToolCallCancelCapability`,
+`TestClient_SessionCalls`, `TestClient_Callbacks`.
+
+The draft v2 `token_usage` update has an isolated tolerant decoder pinned to
+upstream draft artifacts at `5ae7a2a51d74f0856c2d4264db21bd23ef3c93fd`.
+Valid frames become `*v2.TokenUsageUpdate` with optional counts and model
+preserving omission, null and zero. Changed or malformed shapes remain
+`UnknownSessionUpdate` raw payloads without interrupting later updates.
+`UsageUpdate` ignores draft `cumulativeUsage`, and v1 token usage remains
+unadvertised. Tests: `TestTokenUsage_DecodeValid`,
+`TestTokenUsage_MalformedStaysRaw`, `TestTokenUsage_CallbackAndOrdering`,
+`TestUsageUpdate_IgnoresCumulativeUsage`.
+
 ### 11. Bounded outbound extension requests
 
 `ClientSideConnection.BeginBoundedExtension` requires a context with a
@@ -231,6 +263,36 @@ Always close a non-nil handle when it is no longer needed, even if it came with
 a write error. Ordinary extension calls retain their API and response parsing.
 No schema or generated bindings changed.
 
+### 12. Schema 1.39.1 compatibility
+
+The v1 bindings are generated from ACP schema 1.39.1 (including the draft
+artifacts). The fork keeps existing consumers compiling and preserves legacy
+wire payloads:
+
+- `PromptResponse.Usage`, `IdleStateUpdate.Usage` and `StateUpdateIdle.Usage`
+  retain the pre-1.39 `usage` JSON field (`*Usage`, optional).
+- `PlanUpdateContent.File` / `PlanUpdateContentFile` keep the legacy `file`
+  plan variant alongside the new markdown `path` field.
+- `UnstableSystemPromptMode` and its constants alias `SystemPromptMode`.
+- New 1.39.1 methods (`auth/status`, `auth/status_update`, `session/options`,
+  `session/set_title` and newly added unstable methods) dispatch through
+  optional single-method handler assertions. They are omitted from the
+  required `Agent`, `Client`, `AgentExperimental` and `ClientExperimental`
+  interfaces so existing implementations compile unchanged. Unsubscribed
+  notifications are silent; request handlers return method-not-found.
+- Auth status snapshots skip invalid accounts (`AuthAccount` requires a
+  nonempty label), default malformed optional account lists, and map unknown
+  states to `AuthStateUnknown`.
+- Union variant discriminators excluded by a schema `not` constraint are
+  rejected against the original discriminator during decoding when the
+  generated variant has no discriminator field (`InitialSessionConfigOption`
+  and `SetSessionConfigOptionRequest` reject boolean-tagged string values).
+
+Tests: `TestGenerator_ForkCompatibility`, `TestInitialConfigOption_DiscriminatorValidation`,
+`TestSetConfigOption_DiscriminatorValidation`, `TestLegacyUsage_FieldsRoundTrip`,
+`TestLegacyFilePlan_RoundTrip`, `TestAuthStatus_SnapshotFiltering`,
+`TestClientAuthStatusUpdate_OptionalSilent`.
+
 ## Code generation is self-contained
 
 `cmd/generate` emits every fork-specific addition, so `make version` (or
@@ -241,6 +303,9 @@ No schema or generated bindings changed.
 - The four `LegacyModels *LegacyModels` fields on `NewSessionResponse`,
   `LoadSessionResponse`, `ResumeSessionResponse`, and `UnstableForkSessionResponse`
   (`needsLegacyModelsField` in `cmd/generate/internal/emit/types.go`).
+- The legacy `Usage` field on `PromptResponse`, `IdleStateUpdate`, and
+  `StateUpdateIdle` (`needsLegacyUsageField`), the legacy `file` plan variant,
+  and the optional dispatch table for newly added methods.
 
 `TestGenerator_ForkCompatibility` checks these generated fields and the known-method
 guard against the current schema. Runtime tests verify legacy model decoding,

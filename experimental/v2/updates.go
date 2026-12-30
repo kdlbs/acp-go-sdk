@@ -50,6 +50,7 @@ const (
 	UpdateNotice                 SessionUpdateType = "notice"
 	UpdateCompaction             SessionUpdateType = "compaction_update"
 	UpdateCompactionSummaryChunk SessionUpdateType = "compaction_summary_chunk"
+	UpdateTokenUsage             SessionUpdateType = "token_usage"
 )
 
 // SessionUpdate is a union of the typed update payloads in this package.
@@ -124,13 +125,20 @@ func (u *SessionUpdate) UnmarshalJSON(data []byte) error {
 	case UpdatePlanRemoved:
 		value, required = &PlanRemoved{}, []string{"planId"}
 	case UpdateUsage:
-		value, required = &UsageUpdate{}, []string{"used", "size"}
+		value = &UsageUpdate{}
 	case UpdateNotice:
 		value, required = &Notice{}, []string{"severity", "title"}
 	case UpdateCompaction:
 		value, required = &CompactionUpdate{}, []string{"compactionId"}
 	case UpdateCompactionSummaryChunk:
 		value, required = &CompactionSummaryChunk{}, []string{"compactionId", "content"}
+	case UpdateTokenUsage:
+		if decoded, ok := decodeTokenUsageUpdate(data); ok {
+			u.Value = decoded
+			return nil
+		}
+		u.Value = &UnknownSessionUpdate{Kind: kind, Raw: bytes.Clone(data)}
+		return nil
 	default:
 		u.Value = &UnknownSessionUpdate{Kind: kind, Raw: bytes.Clone(data)}
 		return nil

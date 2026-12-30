@@ -7,6 +7,7 @@ const ProtocolVersionNumber = 1
 
 // Agent method names
 const (
+	AgentMethodAuthStatus             = "auth/status"
 	AgentMethodAuthenticate           = "authenticate"
 	AgentMethodInitialize             = "initialize"
 	AgentMethodLogout                 = "logout"
@@ -14,6 +15,8 @@ const (
 	AgentMethodProvidersDisable       = "providers/disable"
 	AgentMethodProvidersList          = "providers/list"
 	AgentMethodProvidersSet           = "providers/set"
+	AgentMethodQuotaStatus            = "quota/status"
+	AgentMethodSessionArchive         = "session/archive"
 	AgentMethodSessionCancel          = "session/cancel"
 	AgentMethodSessionClose           = "session/close"
 	AgentMethodSessionDelete          = "session/delete"
@@ -21,19 +24,25 @@ const (
 	AgentMethodSessionList            = "session/list"
 	AgentMethodSessionLoad            = "session/load"
 	AgentMethodSessionNew             = "session/new"
+	AgentMethodSessionOptions         = "session/options"
 	AgentMethodSessionPrompt          = "session/prompt"
 	AgentMethodSessionResume          = "session/resume"
 	AgentMethodSessionSetConfigOption = "session/set_config_option"
 	AgentMethodSessionSetMode         = "session/set_mode"
+	AgentMethodSessionSetTitle        = "session/set_title"
+	AgentMethodSessionStatus          = "session/status"
+	AgentMethodSessionUnarchive       = "session/unarchive"
 )
 
 // Client method names
 const (
+	ClientMethodAuthStatusUpdate         = "auth/status_update"
 	ClientMethodElicitationComplete      = "elicitation/complete"
 	ClientMethodElicitationCreate        = "elicitation/create"
 	ClientMethodFsReadTextFile           = "fs/read_text_file"
 	ClientMethodFsWriteTextFile          = "fs/write_text_file"
 	ClientMethodMcpMessage               = "mcp/message"
+	ClientMethodQuotaStatusUpdate        = "quota/status_update"
 	ClientMethodSessionRequestPermission = "session/request_permission"
 	ClientMethodSessionUpdate            = "session/update"
 	ClientMethodTerminalCreate           = "terminal/create"

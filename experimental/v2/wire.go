@@ -18,10 +18,15 @@ const (
 	AgentMethodSessionNew             = "session/new"
 	AgentMethodSessionResume          = "session/resume"
 	AgentMethodSessionList            = "session/list"
+	AgentMethodSessionDelete          = "session/delete"
+	AgentMethodSessionOptions         = "session/options"
+	AgentMethodSessionSetTitle        = "session/set_title"
 	AgentMethodSessionClose           = "session/close"
 	AgentMethodSessionSetConfigOption = "session/set_config_option"
 	AgentMethodSessionPrompt          = "session/prompt"
 	AgentMethodSessionCancel          = "session/cancel"
+	AgentMethodAuthStatus             = "auth/status"
+	AgentMethodToolCallCancel         = "tool_call/cancel"
 	AgentMethodTerminalCancel         = "terminal/cancel"
 )
 
@@ -31,6 +36,7 @@ const (
 	ClientMethodSessionRequestPermission = "session/request_permission"
 	ClientMethodElicitationCreate        = "elicitation/create"
 	ClientMethodElicitationComplete      = "elicitation/complete"
+	ClientMethodAuthStatusUpdate         = "auth/status_update"
 )
 
 type wireObject map[string]json.RawMessage

@@ -104,6 +104,65 @@ func NewCreateElicitationResponseOther(action string) CreateElicitationResponse 
 	return CreateElicitationResponse{Other: &CreateElicitationOther{Action: action}}
 }
 
+// NewCursorAnchorUserMessage constructs a CursorAnchor using the 'user_message' variant.
+func NewCursorAnchorUserMessage(messageId MessageId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{UserMessage: &CursorAnchorUserMessage{
+		MessageId: messageId,
+		Position:  position,
+		Type:      "user_message",
+	}}
+}
+
+// NewCursorAnchorAgentMessage constructs a CursorAnchor using the 'agent_message' variant.
+func NewCursorAnchorAgentMessage(messageId MessageId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{AgentMessage: &CursorAnchorAgentMessage{
+		MessageId: messageId,
+		Position:  position,
+		Type:      "agent_message",
+	}}
+}
+
+// NewCursorAnchorAgentThought constructs a CursorAnchor using the 'agent_thought' variant.
+func NewCursorAnchorAgentThought(messageId MessageId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{AgentThought: &CursorAnchorAgentThought{
+		MessageId: messageId,
+		Position:  position,
+		Type:      "agent_thought",
+	}}
+}
+
+// NewCursorAnchorSessionMessage constructs a CursorAnchor using the 'session_message' variant.
+func NewCursorAnchorSessionMessage(messageId MessageId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{SessionMessage: &CursorAnchorSessionMessage{
+		MessageId: messageId,
+		Position:  position,
+		Type:      "session_message",
+	}}
+}
+
+// NewCursorAnchorToolCall constructs a CursorAnchor using the 'tool_call' variant.
+func NewCursorAnchorToolCall(position CursorAnchorPosition, toolCallId ToolCallId) CursorAnchor {
+	return CursorAnchor{ToolCall: &CursorAnchorToolCall{
+		Position:   position,
+		ToolCallId: toolCallId,
+		Type:       "tool_call",
+	}}
+}
+
+// NewCursorAnchorCompaction constructs a CursorAnchor using the 'compaction' variant.
+func NewCursorAnchorCompaction(compactionId CompactionId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{Compaction: &CursorAnchorCompaction{
+		CompactionId: compactionId,
+		Position:     position,
+		Type:         "compaction",
+	}}
+}
+
+// NewCursorAnchorOther constructs a CursorAnchor using the ” variant.
+func NewCursorAnchorOther(typeValue string) CursorAnchor {
+	return CursorAnchor{Other: &CursorAnchorOther{Type: typeValue}}
+}
+
 // NewElicitationFormModeSession constructs a ElicitationFormMode using the ” variant.
 func NewElicitationFormModeSession(requestedSchema ElicitationSchema, sessionId SessionId) ElicitationFormMode {
 	return ElicitationFormMode{Session: &ElicitationFormModeSession{
@@ -187,6 +246,23 @@ func NewEmbeddedResourceResourceBlobResourceContents(blob string, uri string) Em
 	}}
 }
 
+// NewInitialSessionConfigOptionBoolean constructs a InitialSessionConfigOption using the 'boolean' variant.
+func NewInitialSessionConfigOptionBoolean(configId SessionConfigId, value bool) InitialSessionConfigOption {
+	return InitialSessionConfigOption{Boolean: &InitialSessionConfigOptionBoolean{
+		ConfigId: configId,
+		Type:     "boolean",
+		Value:    value,
+	}}
+}
+
+// NewInitialSessionConfigOptionValueId constructs a InitialSessionConfigOption using the ” variant.
+func NewInitialSessionConfigOptionValueId(configId SessionConfigId, value SessionConfigValueId) InitialSessionConfigOption {
+	return InitialSessionConfigOption{ValueId: &InitialSessionConfigOptionValueId{
+		ConfigId: configId,
+		Value:    value,
+	}}
+}
+
 // NewMcpServerHttp constructs a McpServer using the 'http' variant.
 func NewMcpServerHttp(headers []HttpHeader, name string, url string) McpServer {
 	return McpServer{Http: &McpServerHttpInline{
@@ -250,15 +326,6 @@ func NewPlanUpdateContentItems(entries []PlanEntry, planId PlanId) PlanUpdateCon
 		Entries: entries,
 		PlanId:  planId,
 		Type:    "items",
-	}}
-}
-
-// NewPlanUpdateContentFile constructs a PlanUpdateContent using the 'file' variant.
-func NewPlanUpdateContentFile(planId PlanId, uri string) PlanUpdateContent {
-	return PlanUpdateContent{File: &PlanUpdateContentFile{
-		PlanId: planId,
-		Type:   "file",
-		Uri:    uri,
 	}}
 }
 
@@ -405,6 +472,23 @@ func NewUnstableEmbeddedResourceResourceBlobResourceContents(blob string, uri st
 	return UnstableEmbeddedResourceResource{BlobResourceContents: &UnstableBlobResourceContents{
 		Blob: blob,
 		Uri:  uri,
+	}}
+}
+
+// NewUnstableInitialSessionConfigOptionBoolean constructs a UnstableInitialSessionConfigOption using the 'boolean' variant.
+func NewUnstableInitialSessionConfigOptionBoolean(configId SessionConfigId, value bool) UnstableInitialSessionConfigOption {
+	return UnstableInitialSessionConfigOption{Boolean: &UnstableInitialSessionConfigOptionBoolean{
+		ConfigId: configId,
+		Type:     "boolean",
+		Value:    value,
+	}}
+}
+
+// NewUnstableInitialSessionConfigOptionValueId constructs a UnstableInitialSessionConfigOption using the ” variant.
+func NewUnstableInitialSessionConfigOptionValueId(configId SessionConfigId, value SessionConfigValueId) UnstableInitialSessionConfigOption {
+	return UnstableInitialSessionConfigOption{ValueId: &UnstableInitialSessionConfigOptionValueId{
+		ConfigId: configId,
+		Value:    value,
 	}}
 }
 

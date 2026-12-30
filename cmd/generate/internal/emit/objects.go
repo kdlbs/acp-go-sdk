@@ -123,8 +123,12 @@ func isOpaqueMcpField(name, key string) bool {
 }
 
 func emitObjectUnmarshal(f *File, name string, properties map[string]*load.Definition, preserveUnknown bool) {
-	needed := preserveUnknown
-	fastPath := !preserveUnknown
+	emitObjectUnmarshalWithReserved(f, name, properties, preserveUnknown, "", nil)
+}
+
+func emitObjectUnmarshalWithReserved(f *File, name string, properties map[string]*load.Definition, preserveUnknown bool, rejectDiscriminator string, rejectValues []string) {
+	needed := preserveUnknown || (rejectDiscriminator != "" && len(rejectValues) > 0)
+	fastPath := !preserveUnknown && !(rejectDiscriminator != "" && len(rejectValues) > 0)
 	keys := make([]string, 0, len(properties))
 	for key, property := range properties {
 		keys = append(keys, key)
@@ -149,6 +153,20 @@ func emitObjectUnmarshal(f *File, name string, properties map[string]*load.Defin
 		g.Var().Id("object").Map(String()).Qual("encoding/json", "RawMessage")
 		g.If(Id("err").Op(":=").Qual("encoding/json", "Unmarshal").Call(Id("data"), Op("&").Id("object")), Id("err").Op("!=").Nil()).Block(Return(Id("err")))
 		g.If(Id("object").Op("==").Nil()).Block(Return(Qual("errors", "New").Call(Lit("expected an object"))))
+		if rejectDiscriminator != "" && len(rejectValues) > 0 {
+			g.BlockFunc(func(h *Group) {
+				h.If(List(Id("raw"), Id("ok")).Op(":=").Id("object").Index(Lit(rejectDiscriminator)), Id("ok")).BlockFunc(func(inner *Group) {
+					inner.Var().Id("disc").String()
+					inner.If(Qual("encoding/json", "Unmarshal").Call(Id("raw"), Op("&").Id("disc")).Op("==").Nil()).BlockFunc(func(sw *Group) {
+						sw.Switch(Id("disc")).BlockFunc(func(cases *Group) {
+							for _, v := range rejectValues {
+								cases.Case(Lit(v)).Block(Return(Qual("fmt", "Errorf").Call(Lit(rejectDiscriminator+" %q is reserved"), Id("disc"))))
+							}
+						})
+					})
+				})
+			})
+		}
 		g.Var().Id("decoded").Id(name)
 		for _, key := range keys {
 			property := properties[key]
@@ -198,11 +216,23 @@ func emitObjectUnmarshal(f *File, name string, properties map[string]*load.Defin
 				If(Id("err").Op(":=").Qual("encoding/json", "Unmarshal").Call(Id("raw"), Op("&").Id("decoded").Dot("LegacyModels")), Id("err").Op("!=").Nil()).Block(Return(Id("err"))),
 			)
 		}
+		if needsLegacyUsageField(name) {
+			g.If(List(Id("raw"), Id("ok")).Op(":=").Id("object").Index(Lit("usage")), Id("ok")).Block(
+				If(Id("err").Op(":=").Qual("encoding/json", "Unmarshal").Call(Id("raw"), Op("&").Id("decoded").Dot("Usage")), Id("err").Op("!=").Nil()).Block(Return(Id("err"))),
+				Id("delete").Call(Id("object"), Lit("usage")),
+			)
+		}
 		if preserveUnknown {
 			for _, key := range keys {
 				g.Id("delete").Call(Id("object"), Lit(key))
 			}
 			g.Id("decoded").Dot("Extra").Op("=").Id("object")
+		}
+		if name == "AuthStatusResponse" || name == "AuthStatusUpdateNotification" {
+			g.Switch(Id("decoded").Dot("State")).BlockFunc(func(sw *Group) {
+				sw.Case(Id("AuthStateAuthenticated"), Id("AuthStateUnauthenticated"), Id("AuthStateNotRequired"), Id("AuthStateUnknown"))
+				sw.Default().Block(Id("decoded").Dot("State").Op("=").Id("AuthStateUnknown"))
+			})
 		}
 		g.Op("*").Id("v").Op("=").Id("decoded")
 		g.Return(Nil())

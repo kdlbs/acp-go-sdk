@@ -120,14 +120,21 @@ func TestClient_SessionCalls(t *testing.T) {
 
 	checkClientCall(t, peer, fixtures, "auth/login", "auth_login", "auth_response", client.LoginAuth)
 	checkClientCall(t, peer, fixtures, "auth/logout", "auth_logout", "auth_response", client.LogoutAuth)
+	checkClientCall(t, peer, fixtures, "auth/status", "auth_status", "auth_status_response", client.AuthStatus)
 	checkClientCall(t, peer, fixtures, "session/new", "session_new", "session_new_response", client.NewSession)
+	checkClientCall(t, peer, fixtures, "session/new", "session_new_config_options", "session_new_response", client.NewSession)
 	checkClientCall(t, peer, fixtures, "session/resume", "session_resume", "session_resume_response", client.ResumeSession)
+	checkClientCall(t, peer, fixtures, "session/resume", "session_resume_config_options", "session_resume_response", client.ResumeSession)
 	checkClientCall(t, peer, fixtures, "session/list", "session_list", "session_list_response", client.ListSessions)
+	checkClientCall(t, peer, fixtures, "session/options", "session_options", "session_options_response", client.SessionOptions)
+	checkClientCall(t, peer, fixtures, "session/set_title", "session_set_title", "session_set_title_response", client.SetSessionTitle)
+	checkClientCall(t, peer, fixtures, "session/delete", "session_delete", "session_delete_response", client.DeleteSession)
 	checkClientCall(t, peer, fixtures, "session/set_config_option", "config_set_select", "config_set_response", client.SetSessionConfigOption)
 	checkClientCall(t, peer, fixtures, "session/set_config_option", "config_set_boolean", "config_set_response", client.SetSessionConfigOption)
 	checkClientCall(t, peer, fixtures, "session/prompt", "prompt_request", "prompt_response", client.Prompt)
 	checkClientCall(t, peer, fixtures, "session/close", "session_close", "session_close_response", client.CloseSession)
 	checkClientCall(t, peer, fixtures, "terminal/cancel", "terminal_cancel", "terminal_cancel_response", client.CancelTerminal)
+	checkClientCall(t, peer, fixtures, "tool_call/cancel", "tool_call_cancel", "tool_call_cancel_response", client.CancelToolCall)
 }
 
 func expectGated(t *testing.T, p *scriptedPeer, client *v2.ClientSideConnection) {
@@ -138,16 +145,22 @@ func expectGated(t *testing.T, p *scriptedPeer, client *v2.ClientSideConnection)
 	_, newSession := client.NewSession(ctx, v2.NewSessionRequest{})
 	_, resume := client.ResumeSession(ctx, v2.ResumeSessionRequest{})
 	_, list := client.ListSessions(ctx, v2.ListSessionsRequest{})
+	_, authStatus := client.AuthStatus(ctx, v2.AuthStatusRequest{})
+	_, options := client.SessionOptions(ctx, v2.SessionOptionsRequest{})
+	_, setTitle := client.SetSessionTitle(ctx, v2.SetSessionTitleRequest{})
+	_, deleteSession := client.DeleteSession(ctx, v2.DeleteSessionRequest{})
 	_, config := client.SetSessionConfigOption(ctx, v2.SetSessionConfigOptionRequest{})
 	_, prompt := client.Prompt(ctx, v2.PromptRequest{})
 	_, closeSession := client.CloseSession(ctx, v2.CloseSessionRequest{})
 	cancel := client.Cancel(ctx, v2.CancelSessionNotification{})
 	_, cancelTerminal := client.CancelTerminal(ctx, v2.CancelTerminalRequest{})
+	_, cancelTool := client.CancelToolCall(ctx, v2.CancelToolCallRequest{})
 	for method, err := range map[string]error{
-		"auth/login": login, "auth/logout": logout, "session/new": newSession,
-		"session/resume": resume, "session/list": list, "session/set_config_option": config,
+		"auth/login": login, "auth/logout": logout, "auth/status": authStatus, "session/new": newSession,
+		"session/resume": resume, "session/list": list, "session/options": options,
+		"session/set_title": setTitle, "session/delete": deleteSession, "session/set_config_option": config,
 		"session/prompt": prompt, "session/close": closeSession, "session/cancel": cancel,
-		"terminal/cancel": cancelTerminal,
+		"terminal/cancel": cancelTerminal, "tool_call/cancel": cancelTool,
 	} {
 		if !errors.Is(err, v2.ErrNotInitialized) {
 			t.Errorf("%s before initialize returned %v", method, err)

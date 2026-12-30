@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/coder/acp-go-sdk"
 )
@@ -14,6 +15,7 @@ import (
 // Request handlers can run concurrently and receive cancellable contexts.
 type ClientHandlers struct {
 	SessionUpdate       func(context.Context, UpdateSessionNotification) error
+	AuthStatusUpdate    func(context.Context, AuthStatusUpdateNotification) error
 	RequestPermission   func(context.Context, RequestPermissionRequest) (RequestPermissionResponse, error)
 	CreateElicitation   func(context.Context, CreateElicitationRequest) (CreateElicitationResponse, error)
 	CompleteElicitation func(context.Context, CompleteElicitationNotification) error
@@ -31,8 +33,16 @@ func (c *ClientSideConnection) handleInbound(ctx context.Context, method string,
 		switch method {
 		case ClientMethodSessionUpdate:
 			return nil, dispatchNotification(ctx, method, params, c.handlers.SessionUpdate)
+		case ClientMethodAuthStatusUpdate:
+			return nil, dispatchNotification(ctx, method, params, c.handlers.AuthStatusUpdate)
 		case ClientMethodElicitationComplete:
 			return nil, dispatchNotification(ctx, method, params, c.handlers.CompleteElicitation)
+		default:
+			// Extension notifications are ignored by ACP clients; unknown
+			// non-extension methods remain visible in transport diagnostics.
+			if strings.HasPrefix(method, "_") {
+				return nil, nil
+			}
 		}
 	}
 	return nil, acp.NewMethodNotFound(method)
@@ -52,7 +62,7 @@ func dispatchRequest[Request, Response any](ctx context.Context, method string, 
 
 func dispatchNotification[Notification any](ctx context.Context, method string, params json.RawMessage, handler func(context.Context, Notification) error) *acp.RequestError {
 	if handler == nil {
-		return acp.NewMethodNotFound(method)
+		return nil
 	}
 	var note Notification
 	if err := json.Unmarshal(params, &note); err != nil {

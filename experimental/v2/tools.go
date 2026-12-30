@@ -53,6 +53,13 @@ type ToolCallCapabilities struct {
 	Meta   json.RawMessage `json:"_meta,omitempty"`
 }
 
+// CanCancel reports whether the tool call snapshot currently advertises
+// capabilities.cancel.
+func (u ToolCallUpdate) CanCancel() bool {
+	capabilities, ok := u.Capabilities.Get()
+	return ok && capabilities.Cancel != nil
+}
+
 type ToolCallLocation struct {
 	Path string          `json:"path"`
 	Line *uint32         `json:"line,omitempty"`
